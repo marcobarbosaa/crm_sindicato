@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
+import { isUniqueViolation } from "@/lib/db-errors";
 import { activityLogs, companies, contacts, importBatches } from "@/db/schema";
 import {
   isValidCnpj,
@@ -343,7 +344,7 @@ export async function POST(request: NextRequest) {
       errors++;
       failedRows.push({
         line: rowIndex + 2,
-        reason: String(error).includes("UNIQUE")
+        reason: isUniqueViolation(error)
           ? "CNPJ duplicado"
           : "Não foi possível salvar esta linha",
       });

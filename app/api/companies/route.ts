@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, asc, count, desc, eq, ilike, isNotNull, isNull, like, ne, or } from "drizzle-orm";
 import { getDb } from "@/db";
+import { isUniqueViolation } from "@/lib/db-errors";
 import { activityLogs, companies, contacts } from "@/db/schema";
 import {
   isValidCnpj,
@@ -214,7 +215,7 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json(company, { status: 201 });
   } catch (error) {
-    if (String(error).includes("UNIQUE"))
+    if (isUniqueViolation(error))
       return NextResponse.json(
         { error: "Já existe uma empresa com este CNPJ." },
         { status: 409 },
