@@ -114,13 +114,13 @@ function fixture(count = 25, options = {}) {
 }
 const rejection = status => ({ ok: false, status, json: async () => ({ error: { message: 'Provider failure' } }) });
 
-test('25 recipients use five invocations, attachments/token once per chunk; last batch completes', async () => {
+test('25 recipients use three invocations, attachments/token once per chunk; last batch completes', async () => {
   const f = fixture();
-  for (let i = 1; i <= 5; i++) { await f.run(); assert.equal(f.calls.length, i * 5); if (i < 5) { assert.equal(f.campaign.nextRunAt.getTime(), f.now); assert.equal(f.campaign.logicalBatch.recipientIds.length, 25); } }
-  assert.equal(f.campaign.status, 'COMPLETED'); assert.equal(f.attachments, 5); assert.equal(f.refreshes, 5); f.sentExactlyOnce();
+  for (let i = 1; i <= 3; i++) { await f.run(); assert.equal(f.calls.length, Math.min(i * 10, 25)); if (i < 3) { assert.equal(f.campaign.nextRunAt.getTime(), f.now); assert.equal(f.campaign.logicalBatch.recipientIds.length, 25); } }
+  assert.equal(f.campaign.status, 'COMPLETED'); assert.equal(f.attachments, 3); assert.equal(f.refreshes, 3); f.sentExactlyOnce();
 });
 test('10 minutes occur between logical batches, last batch may have only two recipients', async () => {
-  const f = fixture(27); for (let i = 0; i < 5; i++) await f.run();
+  const f = fixture(27); for (let i = 0; i < 3; i++) await f.run();
   assert.equal(f.campaign.nextRunAt.getTime(), f.now + 600000); assert.equal(f.campaign.logicalBatch, null);
   assert.equal((await f.run()).locked, true); f.advance(600000); await f.run();
   assert.equal(f.calls.length, 27); assert.equal(f.campaign.status, 'COMPLETED'); f.sentExactlyOnce();
@@ -204,12 +204,12 @@ test('an active owner lease prevents overlapping campaign work', async () => {
 });
 
 test('pause/resume preserves logical batch and active preparation lease', async () => {
-  const f = fixture(8); await f.run(); const batchId = f.campaign.logicalBatch.id;
+  const f = fixture(13); await f.run(); const batchId = f.campaign.logicalBatch.id;
   assert.equal((await f.control('pause')).status, 200); assert.equal(f.campaign.status, 'PAUSED');
   f.campaign.lockUntil = new Date(f.now + 30000);
   assert.equal((await f.control('resume')).status, 200); assert.equal(f.campaign.logicalBatch.id, batchId);
   assert.equal(+f.campaign.lockUntil, f.now + 30000); assert.equal((await f.run()).locked, true);
-  f.advance(30001); await f.run(); assert.equal(f.calls.length, 8); f.sentExactlyOnce();
+  f.advance(30001); await f.run(); assert.equal(f.calls.length, 13); f.sentExactlyOnce();
 });
 test('pause/resume between batches cannot bypass the ten-minute interval', async () => {
   const f = fixture(26); for (let i = 0; i < 5; i++) await f.run();
@@ -267,7 +267,7 @@ test('review at the end of a batch preserves the business interval before resumi
 
 test('expired Gmail authorization pauses before sending and logs the precise safe cause', async () => {
   const options = { oauthFailure: { status: 400, code: 'invalid_grant' } };
-  const f = fixture(6, options), result = await f.run();
+  const f = fixture(11, options), result = await f.run();
   assert.equal(result.requiresReconnect, true); assert.equal(result.errorCode, 'GMAIL_REAUTH_REQUIRED');
   assert.equal(f.campaign.status, 'PAUSED'); assert.match(f.campaign.processingNotice, /Reconecte a conta/);
   assert.equal(f.calls.length, 0); assert.ok(f.recipients.every(r => r.status === 'PENDING' && r.attempts === 0));
@@ -279,7 +279,7 @@ test('expired Gmail authorization pauses before sending and logs the precise saf
   assert.equal(f.state.emailAccounts[0].needsReconnect, true);
   delete options.oauthFailure; f.state.emailAccounts[0].needsReconnect = false; // Successful OAuth callback replaces authorization.
   await f.control('resume'); f.advance(60000); await f.run();
-  assert.equal(f.calls.length, 5); assert.equal(f.campaign.logicalBatch.id, batchId); assert.equal(f.campaign.processingNotice, null); f.sentExactlyOnce();
+  assert.equal(f.calls.length, 10); assert.equal(f.campaign.logicalBatch.id, batchId); assert.equal(f.campaign.processingNotice, null); f.sentExactlyOnce();
 });
 test('temporary OAuth failure keeps recipients eligible and uses a delayed retry', async () => {
   const options = { oauthFailure: { status: 503, code: 'temporarily_unavailable' } };

@@ -12,6 +12,8 @@ const workerVars: Record<string, string> = isCloudflareDeploy
 const localBindingConfig = {
   main: "./worker.ts",
   triggers: { crons: WORKER_CRONS },
+  // Workers Paid. Ceiling per invocation: room for heavy PDFs, bounded cost.
+  limits: { cpu_ms: 60_000 },
   keep_vars: true,
   observability: { enabled: true },
   compatibility_flags: ["nodejs_compat"],

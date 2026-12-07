@@ -27,7 +27,7 @@ function loadWorker({ fetch, cleanup, findDue, processCampaign, delivery, findSm
   return { worker: loadedModule.exports.default, logs };
 }
 const atMinute = minute => Date.UTC(2026, 9, 8, 12, minute);
-const event = { cron: '*/2 * * * *', scheduledTime: atMinute(4) };
+const event = { cron: '*/5 * * * *', scheduledTime: atMinute(5) };
 test('HTTP delegates request, env and context unchanged', async () => {
   const request = new Request('https://example.test'), env = {}, ctx = {}, response = new Response('OK');
   const { worker } = loadWorker({ fetch: (...args) => { assert.deepEqual(args, [request, env, ctx]); return response; } });
@@ -65,47 +65,45 @@ test('empty campaign schedule does not send or clean attachments', async () => {
 
 test('delivery cron has its own bounded invocation and never sends or cleans attachments', async () => {
  let calls=0; const {worker}=loadWorker({delivery:async()=>{calls++;return {outcome:'checked'}},findDue:()=>assert.fail('must not send'),cleanup:()=>assert.fail('must not mix budgets')});
- await worker.scheduled({...event,scheduledTime:atMinute(0)}); assert.equal(calls,1);
+ await worker.scheduled({cron:'*/2 * * * *',scheduledTime:atMinute(0)}); assert.equal(calls,1);
 });
 test('smart crons have isolated budgets and preserve traditional schedules', async () => {
  const calls=[];
  const {worker}=loadWorker({findSmart:async()=>({id:9,ownerId:'owner'}),processSmart:async(...args)=>calls.push(args),cleanSmart:async()=>({deleted:0}),smartDelivery:async()=>({outcome:'idle'}),findDue:()=>assert.fail('mixed campaigns'),cleanup:()=>assert.fail('mixed cleanup')});
  await worker.scheduled({...event,cron:'1-59/2 * * * *'});assert.deepEqual(calls,[['owner',9]]);
- await worker.scheduled({...event,scheduledTime:atMinute(6)});await worker.scheduled({...event,scheduledTime:atMinute(2)});
+ await worker.scheduled({...event,cron:'3-59/5 * * * *'});await worker.scheduled({...event,cron:'2-59/3 * * * *'});
 });
-test('three triggers preserve send cadence and allocate one maintenance task per event for a full day', async () => {
- assert.equal(schedule.WORKER_CRONS.length,3);
+test('each trigger runs exactly one task at its own cadence for a full day', async () => {
+ assert.equal(schedule.WORKER_CRONS.length,6);
  const calls={campaign:0,smart:0,delivery:0,smartDelivery:0,attachments:0,files:0};
  const {worker}=loadWorker({findDue:async()=>{calls.campaign++;return [];},findSmart:async()=>{calls.smart++;return null;},delivery:async()=>{calls.delivery++;return {};},smartDelivery:async()=>{calls.smartDelivery++;return {};},cleanup:async()=>{calls.attachments++;return {deleted:0,pending:0};},cleanSmart:async()=>{calls.files++;return {deleted:0};}});
+ const due={'* * * * *':()=>true,'1-59/2 * * * *':m=>m%2===1,'*/2 * * * *':m=>m%2===0,'2-59/3 * * * *':m=>m%60>=2&&(m%60-2)%3===0,'*/5 * * * *':m=>m%5===0,'3-59/5 * * * *':m=>m%5===3};
+ assert.deepEqual(Object.keys(due).sort(),[...schedule.WORKER_CRONS].sort());
  for(let minute=0;minute<1440;minute++){
-  const scheduledTime=Date.UTC(2026,9,8,0,minute);
-  await worker.scheduled({cron:schedule.CAMPAIGN_CRON,scheduledTime});
-  if(minute%2)await worker.scheduled({cron:schedule.SMART_SEND_CRON,scheduledTime});
-  else{const before=Object.values(calls).reduce((a,b)=>a+b,0);await worker.scheduled({cron:schedule.MAINTENANCE_CRON,scheduledTime});assert.equal(Object.values(calls).reduce((a,b)=>a+b,0)-before,1);}
+  for(const [cron,matches] of Object.entries(due)){
+   if(!matches(minute))continue;
+   const before=Object.values(calls).reduce((a,b)=>a+b,0);
+   await worker.scheduled({cron,scheduledTime:Date.UTC(2026,9,8,0,minute)});
+   assert.equal(Object.values(calls).reduce((a,b)=>a+b,0)-before,1);
+  }
  }
- assert.deepEqual(calls,{campaign:1440,smart:720,delivery:180,smartDelivery:180,attachments:180,files:180});
-});
-test('rotation uses scheduled event time and remains stable across restart/repeated delivery', () => {
- for(const [minute,task] of [[0,'delivery'],[2,'smart-delivery'],[4,'attachments'],[6,'smart-files'],[8,'delivery']]){
-  assert.equal(schedule.scheduledTask(schedule.MAINTENANCE_CRON,atMinute(minute)),task);
-  assert.equal(loader()('lib/worker-schedule.ts').scheduledTask(schedule.MAINTENANCE_CRON,atMinute(minute)),task);
- }
+ assert.deepEqual(calls,{campaign:1440,smart:720,delivery:720,smartDelivery:480,attachments:288,files:288});
 });
 
 test('smart file cleanup receives scheduled time, including a delayed delivery', async () => {
  const times=[];const {worker}=loadWorker({cleanSmart:async time=>{times.push(time);return {deleted:0};}});
- await worker.scheduled({...event,scheduledTime:atMinute(6)});
- await worker.scheduled({...event,scheduledTime:atMinute(14)});
- assert.deepEqual(times,[atMinute(6),atMinute(14)]);
+ await worker.scheduled({cron:'3-59/5 * * * *',scheduledTime:atMinute(3)});
+ await worker.scheduled({cron:'3-59/5 * * * *',scheduledTime:atMinute(13)});
+ assert.deepEqual(times,[atMinute(3),atMinute(13)]);
 });
-test('removed triggers and malformed timestamps do not execute a fallback or send', async () => {
+test('unknown triggers and malformed timestamps do not execute a fallback or send', async () => {
  const {worker,logs}=loadWorker();
- for(const cron of ['*/5 * * * *','3-59/5 * * * *','2-59/3 * * * *','unknown'])await worker.scheduled({...event,cron});
+ for(const cron of ['*/7 * * * *','unknown'])await worker.scheduled({...event,cron});
  await worker.scheduled({...event,scheduledTime:NaN});assert.ok(logs.every(l=>l.status==='ignored'));
 });
-test('failure in a maintenance slot does not run other tasks or block the next slot', async () => {
+test('failure in one maintenance trigger does not run other tasks or block the next one', async () => {
  let checks=0;
  const {worker}=loadWorker({delivery:async()=>{throw Error('synthetic');},smartDelivery:async()=>{checks++;return {};}});
- await assert.rejects(worker.scheduled({...event,scheduledTime:atMinute(0)}));assert.equal(checks,0);
- await worker.scheduled({...event,scheduledTime:atMinute(2)});assert.equal(checks,1);
+ await assert.rejects(worker.scheduled({cron:'*/2 * * * *',scheduledTime:atMinute(0)}));assert.equal(checks,0);
+ await worker.scheduled({cron:'2-59/3 * * * *',scheduledTime:atMinute(2)});assert.equal(checks,1);
 });
