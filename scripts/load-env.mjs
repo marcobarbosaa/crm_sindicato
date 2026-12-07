@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const envPath = resolve(process.cwd(), ".env");
-if (!existsSync(envPath)) process.exit(0);
-
-for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
+// Clean clones and remote builds have no .env. Never exit here: this module is
+// imported by the build, dev and start commands.
+for (const line of existsSync(envPath) ? readFileSync(envPath, "utf8").split(/\r?\n/) : []) {
   const trimmed = line.trim();
   if (!trimmed || trimmed.startsWith("#")) continue;
   const separator = trimmed.indexOf("=");
