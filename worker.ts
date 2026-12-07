@@ -3,8 +3,10 @@
 // Different cron events have independent subrequest budgets. Promise.all inside
 // a single event does NOT create fresh Worker invocations.
 import { scheduledTask } from "./lib/worker-schedule";
+import { guardApi } from "./lib/api-guard";
 export default {
-  fetch(request, env, ctx) { return vinextHandler.fetch(request, env, ctx); },
+  // Every /api request passes the guard, so new routes are closed by default.
+  async fetch(request, env, ctx) { return await guardApi(request) ?? vinextHandler.fetch(request, env, ctx); },
   async scheduled(controller) {
     const startedAt = Date.now();
     const task = scheduledTask(controller.cron, controller.scheduledTime);

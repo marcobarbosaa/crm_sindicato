@@ -11,6 +11,7 @@ function loadWorker({ fetch, cleanup, findDue, processCampaign, delivery, findSm
   const logs = [], loadedModule = { exports: {} };
   const require = name => {
     if (name === './lib/worker-schedule') return schedule;
+    if (name === './lib/api-guard') return { guardApi: async () => null };
     if (name === 'vinext/server/fetch-handler') return { fetch };
     if (name === './lib/gmail-delivery') return { processPendingDeliveryChecks: delivery };
     if (name === './lib/smart-send-runner') return { findDueSmartBatch: findSmart, processSmartBatch: processSmart };

@@ -9,7 +9,7 @@ export async function smartOwner(request: Request) {
   }
   if (storageConfig('SMART_SEND_ALLOW_LOCAL') === 'true' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return 'local-preview-user';
   const issuer = storageConfig('SMART_SEND_ACCESS_ISSUER'), audience = storageConfig('SMART_SEND_ACCESS_AUD');
-  if (!issuer || !/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer) || !audience) throw new SmartSendError('Configure a autenticação de Envios Inteligentes (Cloudflare Access).', 503);
+  if (!issuer || !/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer) || !audience) throw new SmartSendError('Configure a autenticação do CRM (Cloudflare Access).', 503);
   const token = request.headers.get('cf-access-jwt-assertion');
   if (!token) throw new SmartSendError('Autenticação necessária.', 401);
   try {
