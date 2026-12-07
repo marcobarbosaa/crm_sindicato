@@ -2,7 +2,10 @@
 // Real-route integration checks in ephemeral GitHub Actions PostgreSQL only.
 // The CNPJ data and provider replies are fictitious. NO external calls or sends.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { loader } from "./smart-test-loader.mjs";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -158,6 +161,13 @@ try {
     assert.equal(recipients.length,1); assert.equal(recipients[0].recipient,"a@example.test");
     const [stored]=await db.select().from(emailCampaigns).where(eq(emailCampaigns.id,campaign.id));
     assert.equal(stored.batchSize,25); assert.equal(stored.intervalMinutes,10); assert.equal(stored.status,"READY");
+  });
+  await step("Sincronização da Receita grava CNAEs secundários como lista", async () => {
+    const file = join(mkdtempSync(join(tmpdir(), "cnae-sync-")), "cnaes.jsonl");
+    writeFileSync(file, JSON.stringify({ cnpj:"44444444000144", source:"RECEITA", reference:"2026-11", principal:{code:"4711302",description:"Teste"}, secondaries:[{code:"6204000",description:"Teste"}] }) + "\n");
+    execFileSync(process.execPath, ["scripts/sync-receita-cnaes.mjs","--owner","local-preview-user","--apply",file,"--confirm"], { env:{ ...process.env, DATABASE_URL:dsn } });
+    const [row] = await client`select jsonb_typeof(cnae_secondaries) as kind, cnae_source from companies where cnpj = '44444444000144'`;
+    assert.equal(row.kind, "array"); assert.equal(row.cnae_source, "RECEITA");
   });
   console.log("CNAE END-TO-END: " + passed + " etapas aprovadas. Nenhum e-mail enviado.");
 } finally {

@@ -86,7 +86,7 @@ async function execute() {
     const result = await sql`update public.companies
       set cnae_primary_code = ${value.principal.code},
           cnae_primary_description = ${value.principal.description.slice(0, 400)},
-          cnae_secondaries = ${JSON.stringify(value.secondaries)}::jsonb,
+          cnae_secondaries = ${sql.json(value.secondaries)}::jsonb,
           cnae_source = 'RECEITA',
           cnae_reference = ${value.reference},
           cnae_synced_at = ${now},
