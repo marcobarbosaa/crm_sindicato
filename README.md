@@ -18,7 +18,11 @@ corepack pnpm install --frozen-lockfile
 corepack pnpm dev
 ```
 
-Abra `http://localhost:5173` no navegador.
+Abra `http://localhost:5173` no navegador. Defina `SMART_SEND_ALLOW_LOCAL=true` no `.env` local; sem isso, todas as APIs recusam a requisição.
+
+## Autenticação
+
+Toda rota `/api` exige Cloudflare Access. Antes do deploy, configure no Worker `SMART_SEND_ACCESS_ISSUER`, `SMART_SEND_ACCESS_AUD` e `SMART_SEND_OWNER_MAP` (cada operador mapeado para `local-preview-user`) e proteja `/workspace` e `/api` na aplicação Access. Os nomes têm o prefixo `SMART_SEND_` por razões históricas, mas valem para o CRM inteiro. Detalhes em [Envios Inteligentes](docs/smart-sends.md).
 
 ## Verificações
 

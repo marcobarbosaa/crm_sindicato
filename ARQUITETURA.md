@@ -4,7 +4,7 @@
 
 Módulo aditivo com tabelas document_send_*, parser PDF local, APIs verificadas por JWT Cloudflare Access, revisão persistente e runner independente. Compartilha leases/cota diária com campanhas e envio individual; reutiliza Gmail MIME/OAuth e parser DSN. Crons independentes preservam os orçamentos das campanhas. Consulte [arquitetura operacional e implantação](docs/smart-sends.md).
 
-Correção à descrição histórica de identidade: as rotas legadas usam `local-preview-user`; não existe autenticação central implementada. O módulo novo exige Access em hospedagem e mapa explícito de operador/proprietário. A aplicação legada continua sendo um workspace único.
+Identidade: `worker.ts` aplica `lib/api-guard.ts` a toda requisição `/api` e exige o JWT do Cloudflare Access de um operador mapeado para `local-preview-user`, com `Origin` da própria aplicação nas mutações. Envios Inteligentes valida o mesmo JWT na própria rota; `runner` e `cleanup` (POST) usam seus segredos Bearer. As rotas legadas continuam sendo um workspace único.
 
 ## Monitoramento de devoluções Gmail
 
