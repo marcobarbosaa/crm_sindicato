@@ -192,7 +192,7 @@ test('mismatched storage key or owner is never sent to Storage', async () => {
 
 test('deletion opportunities use scheduled event time and preserve retention slots', async () => {
   await upload(); await request();
-  await service.cleanupSmartFiles(8*60_000); assert.equal(options.deleteGroups,undefined);
+  await service.cleanupSmartFiles(5*60_000); assert.equal(options.deleteGroups,undefined);
   await service.cleanupSmartFiles(0); assert.equal(options.deleteGroups.length,1);
 });
 test('prepared and reviewed batch never started is eligible', async () => {

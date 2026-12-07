@@ -2,7 +2,7 @@ j# Monitoramento de devoluções do Gmail
 
 ## Envio e entrega são resultados diferentes
 
-**Atualização de agendamento (08/10/2026):** o monitor tradicional agora ocupa um slot exclusivo de manutenção a cada oito minutos. As referências históricas abaixo ao cron de dois minutos foram substituídas pela [rotação compatível com Workers Free](cloudflare-cron-deploy.md). As regras de correlação, checkpoints e janelas permanecem iguais.
+**Agendamento atual (Workers Paid):** o monitor tradicional tem cron próprio a cada dois minutos; veja [frequências](cloudflare-cron-deploy.md). As regras de correlação, checkpoints e janelas permanecem iguais.
 
 O runner continua enviando pela API Gmail com leases, barreira `PREPARED → SENDING`, quotas e recuperação conservadora. Uma resposta aceita continua resultando em `email_messages.status = SENT` e `email_campaign_recipients.status = SENT`. `COMPLETED` encerra o processamento dos envios, sem esperar a análise de devoluções.
 

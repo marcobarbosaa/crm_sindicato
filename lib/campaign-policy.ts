@@ -1,5 +1,5 @@
 // A logical batch is independent of the bounded work performed by one invocation.
-export const TECHNICAL_CHUNK_SIZE = 5;
+export const TECHNICAL_CHUNK_SIZE = 10;
 export const MAX_ATTEMPTS = 3;
 export const CHUNK_DEADLINE_MS = 60_000;
 export const INFRASTRUCTURE_NOTICE = "Processamento adiado. Limite temporário ou indisponibilidade da infraestrutura. Será tentado novamente.";

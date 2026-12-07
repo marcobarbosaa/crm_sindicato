@@ -1,7 +1,7 @@
 export function validateDeployConfig(config) {
   const crons = config.triggers?.crons;
-  if (!Array.isArray(crons) || crons.length !== 3 || new Set(crons).size !== 3) {
-    throw new Error('Deploy interrompido: este Worker deve registrar três cron triggers. Confira também o consumo dos outros Workers da conta.');
+  if (!Array.isArray(crons) || crons.length !== 6 || new Set(crons).size !== 6) {
+    throw new Error('Deploy interrompido: este Worker deve registrar seis cron triggers (exige Workers Paid).');
   }
   // keep_vars preserves dashboard variables but explicit local names override them.
   if (config.keep_vars !== true || Object.keys(config.vars || {}).length !== 0) {

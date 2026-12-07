@@ -178,7 +178,7 @@ export async function controlSmartBatch(owner: string, id: number, action: strin
 }
 export async function cleanupSmartFiles(scheduledTime = Date.now()) {
   // Alternate opportunities, never add deletion work to a retention chunk.
-  if (Math.floor(scheduledTime / (8 * 60_000)) % 2 === 0) {
+  if (Math.floor(scheduledTime / (5 * 60_000)) % 2 === 0) {
     const deletion = await processBatchDeletion();
     if (deletion) return deletion;
   }

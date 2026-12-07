@@ -1,4 +1,25 @@
-# Correção de Cron Triggers — Workers Free
+# Agendamento no Workers Paid
+
+## Configuração atual (07/12/2026)
+
+Definida em `lib/worker-schedule.ts` e `vite.config.ts`. Cada evento executa uma única tarefa.
+
+| Trigger | Tarefa |
+| --- | --- |
+| `* * * * *` | Campanhas tradicionais (até 10 destinatários por invocação) |
+| `1-59/2 * * * *` | Envios Inteligentes |
+| `*/2 * * * *` | Devoluções tradicionais |
+| `2-59/3 * * * *` | Devoluções inteligentes |
+| `*/5 * * * *` | Limpeza de anexos |
+| `3-59/5 * * * *` | Limpeza e exclusão de PDFs |
+
+`limits.cpu_ms` é 60000. Voltar ao plano Free exige reverter esta configuração: o Free permite cinco triggers por conta e 10 ms de CPU.
+
+O texto abaixo é o registro histórico da configuração para Workers Free e não descreve mais o agendamento.
+
+---
+
+## Histórico: Correção de Cron Triggers — Workers Free
 
 ## Configuração corrigida em 08/10/2026
 
