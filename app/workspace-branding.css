@@ -82,9 +82,11 @@
 .app-shell > .sidebar .sidebar-help svg { flex: none; width: 20px; color: var(--workspace-teal); }
 .app-shell > .sidebar .sidebar-help span,
 .app-shell > .sidebar .profile span { color: #a7bec9; line-height: 1.5; }
-.app-shell > .sidebar .profile { grid-template-columns: 38px minmax(0, 1fr) 18px; gap: 11px; margin-top: 18px; padding: 18px 8px 0; border-color: #ffffff1a; }
+.app-shell > .sidebar .profile { grid-template-columns: 38px minmax(0, 1fr) 26px; gap: 11px; margin-top: 18px; padding: 18px 8px 0; border-color: #ffffff1a; }
 .app-shell > .sidebar .profile strong { font-size: 13px; }
-.app-shell > .sidebar .profile > svg { color: #a7bec9; }
+.app-shell > .sidebar .profile-logout button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #a7bec9; }
+.app-shell > .sidebar .profile-logout button:hover { background: #ffffff14; color: #fff; }
+.app-shell > .sidebar .profile-logout svg { width: 17px; height: 17px; }
 .app-shell > .sidebar .avatar { width: 38px; height: 38px; background: #176071; color: #fff; border: 1px solid #ffffff1a; }
 .app-shell > .sidebar button:focus-visible,
 .app-shell > .sidebar .sidebar-help:focus-visible,

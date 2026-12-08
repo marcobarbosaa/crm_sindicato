@@ -1,0 +1,9 @@
+.page { display:grid; place-items:center; min-height:100svh; padding:20px; background:#dff1ec; color:#0b2a33; line-height:1.5; }
+.card { display:flex; flex-direction:column; align-items:center; width:min(420px,100%); padding:40px 32px; border-radius:24px; background:#fff; box-shadow:0 30px 60px -36px #0b2a3366; text-align:center; }
+.card h1 { margin:20px 0 8px; font-size:28px; font-weight:700; letter-spacing:-.025em; line-height:1.15; }
+.card p { color:#4d676c; }
+.card .error { margin-top:20px; padding:12px 14px; border-radius:10px; background:#fdecec; color:#8d1f26; font-size:14px; }
+.google { width:100%; margin-top:28px; padding:16px; border-radius:999px; background:#12756e; color:#fff; font-weight:700; transition:background .2s; }
+.google:hover { background:#0b2a33; }
+.back { margin-top:18px; font-size:14px; color:#4d676c; text-decoration:underline; text-underline-offset:4px; }
+.card a:focus-visible { outline:3px solid #12756e; outline-offset:3px; }
