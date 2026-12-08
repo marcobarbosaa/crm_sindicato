@@ -22,6 +22,17 @@ Abra `http://localhost:5173` no navegador. Defina `SMART_SEND_ALLOW_LOCAL=true` 
 
 ## Autenticação
 
+O CRM tem login próprio com Google em `/login`; a landing é pública. Para ligar:
+
+1. No Google Cloud, no cliente OAuth já usado pelo Gmail, adicione o URI de redirecionamento `https://SEU-DOMINIO/auth/google/callback`.
+2. No Worker, crie o secret `SESSION_SECRET` (32 caracteres ou mais) e confira `SMART_SEND_OWNER_MAP` (`{"email@exemplo.com":"local-preview-user"}`).
+3. Publique e teste a entrada.
+4. Só então desative a aplicação do Cloudflare Access, para a landing ficar pública. A API continua protegida pela própria aplicação.
+
+A sessão dura 12 horas. Remover um e-mail de `SMART_SEND_OWNER_MAP` revoga o acesso na próxima requisição. Enquanto o Access estiver ativo, ele também é aceito (texto abaixo).
+
+### Cloudflare Access (transição)
+
 Toda rota `/api` exige Cloudflare Access. Antes do deploy, configure no Worker `SMART_SEND_ACCESS_ISSUER`, `SMART_SEND_ACCESS_AUD` e `SMART_SEND_OWNER_MAP` (cada operador mapeado para `local-preview-user`) e proteja `/workspace` e `/api` na aplicação Access. Os nomes têm o prefixo `SMART_SEND_` por razões históricas, mas valem para o CRM inteiro. Detalhes em [Envios Inteligentes](docs/smart-sends.md).
 
 ## Verificações

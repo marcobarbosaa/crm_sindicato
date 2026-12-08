@@ -14,7 +14,7 @@ import {
   LayoutDashboard,
   Mail,
   Menu,
-  MoreHorizontal,
+  LogOut,
   Plus,
   Send,
   Settings,
@@ -319,7 +319,9 @@ export function CrmApp() {
             <strong>Minha conta</strong>
             <span>Administrador</span>
           </div>
-          <MoreHorizontal />
+          <form method="post" action="/auth/logout" className="profile-logout">
+            <button type="submit" aria-label="Sair" title="Sair"><LogOut /></button>
+          </form>
         </div>
       </aside>
       {menuOpen && (
