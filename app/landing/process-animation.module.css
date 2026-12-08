@@ -1,0 +1,40 @@
+.box { width:100%; padding:24px; border-radius:24px; background:var(--mint); }
+.box button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; }
+.box button:focus-visible { outline:3px solid var(--teal); outline-offset:2px; }
+
+.stage { height:340px; padding:24px; overflow:hidden; border-radius:16px; background:#fff; box-shadow:0 24px 48px -32px #0b2a3366; font-size:15px; }
+.stage > * { animation:enter .5s cubic-bezier(.2,.7,.2,1) both; }
+.stage > :nth-child(2) { animation-delay:.25s; }
+.stage > :nth-child(3) { animation-delay:.55s; }
+.stage > :nth-child(4) { animation-delay:.85s; }
+.stage > :nth-child(5) { animation-delay:1.15s; }
+.stage > :nth-child(6) { animation-delay:1.45s; }
+
+.title { margin-bottom:18px; font-size:19px; font-weight:700; letter-spacing:-.01em; line-height:1.3; }
+.name { margin-bottom:6px; font-weight:700; color:var(--teal); }
+.file { width:fit-content; margin-block:0 14px; padding:8px 14px; border:1px dashed var(--teal); border-radius:8px; color:var(--teal); font-weight:600; }
+.line { display:flex; justify-content:space-between; gap:12px; padding-block:10px; border-bottom:1px solid var(--line); }
+.line span { color:var(--soft); text-align:right; }
+.letter { margin-block:14px; padding:12px 14px; border-radius:10px; background:#f1f8f6; }
+.done { width:fit-content; margin-top:14px; padding:6px 16px; border-radius:999px; background:var(--teal); color:#fff; font-weight:600; }
+
+.track { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:18px; }
+.box .track button { padding:0; text-align:left; font-size:14px; color:var(--soft); }
+.box .track button[aria-current] { color:var(--ink); font-weight:700; }
+.track i { display:block; height:4px; margin-bottom:8px; overflow:hidden; border-radius:4px; background:#fff; }
+.track i::after { content:""; display:block; width:0; height:100%; background:var(--teal); }
+.track button[data-past] i::after, .track button[aria-current] i::after { width:100%; }
+/* Duration matches STEP_MS. */
+.box[data-playing] .track button[aria-current] i::after { animation:fill 3.6s linear both; }
+.box .toggle { display:block; margin:10px 0 0 auto; padding:4px 0; font-size:13px; color:var(--soft); text-decoration:underline; text-underline-offset:3px; }
+
+@keyframes enter { from { opacity:0; transform:translateY(10px); } }
+@keyframes fill { from { width:0; } }
+
+@media (max-width:640px) {
+  .box { padding:14px; }
+  .stage { padding:18px; height:360px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .stage > * { animation:none; }
+}
