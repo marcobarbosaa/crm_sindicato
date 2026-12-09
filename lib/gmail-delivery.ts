@@ -11,7 +11,7 @@ const CHECK_INTERVAL_MS = 10 * 60_000;
 const LEASE_MS = 5 * 60_000;
 const OVERLAP_MS = 10 * 60_000;
 // Páginas do Gmail (1 mensagem cada) lidas por execução do cron, dentro do prazo de 60 s.
-const MAX_PAGES_PER_RUN = 15;
+const MAX_PAGES_PER_RUN = 5;
 const PAGE_MARGIN_MS = 15_000;
 type Campaign = typeof emailCampaigns.$inferSelect;
 type Account = typeof emailAccounts.$inferSelect;
@@ -134,6 +134,10 @@ async function checkCampaign(campaign: Campaign) {
       }
     }
     if (!page.nextPageToken || pages >= MAX_PAGES_PER_RUN || Date.now() >= deadline - PAGE_MARGIN_MS) break;
+    // Checkpoint por página: se a execução for interrompida, a próxima retoma daqui em vez de reler tudo.
+    const [saved] = await db.update(gmailDeliverySyncState).set({ pageToken: page.nextPageToken, incomplete, lastError: incomplete ? "PARTIAL_ANALYSIS" : null,
+      lockUntil: new Date(Date.now() + LEASE_MS), updatedAt: new Date() }).where(and(leasedState, gte(gmailDeliverySyncState.lockUntil, new Date()))).returning({ campaignId: gmailDeliverySyncState.campaignId });
+    if (!saved) throw new DeliverySyncError("DELIVERY_LEASE_LOST");
     page = await listDeliveryCandidates(accessToken, after, before, page.nextPageToken, deadline);
     }
     await db.transaction(async tx => {
