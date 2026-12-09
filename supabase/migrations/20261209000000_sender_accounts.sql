@@ -13,7 +13,7 @@ drop index if exists public.uq_email_accounts_owner_provider;
 create unique index if not exists uq_email_accounts_owner_email on public.email_accounts (owner_id, lower(email));
 create unique index if not exists uq_email_accounts_one_default on public.email_accounts (owner_id) where is_default;
 
-alter table public.email_campaigns add column if not exists account_id bigint references public.email_accounts(id) on delete restrict;
+alter table public.email_campaigns add column if not exists account_id bigint references public.email_accounts(id) on delete set null;
 update public.email_campaigns c set account_id = a.id
   from public.email_accounts a
  where c.account_id is null and a.owner_id = c.owner_id and a.is_default;

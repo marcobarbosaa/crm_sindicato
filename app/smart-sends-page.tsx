@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Plus, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ConfirmationStep } from '@/components/smart-sends/confirmation-step';
+import { defaultSenderId } from '@/components/sender-select';
 import { MonitorStep } from '@/components/smart-sends/monitor-step';
 import { batchLabels, type SendDetail as Detail, type SendTemplate as Template } from '@/components/smart-sends/send-view-state';
 import { BatchManager } from '@/components/smart-sends/batch-manager';
@@ -111,7 +112,8 @@ export function SmartSendsPage() {
     catch (error) { setReviewNeedsSync(true); throw error; }
   });
   const prepare = () => run(async () => {
-    try { setData(await api<Detail>(`/${data!.batch.id}/prepare`, { templateId: Number(templateId), includeCommon, ...(accountId ? { accountId } : {}) })); setMessageDirty(false); toast.success('Prévia salva. Confira os destinatários antes de autorizar.'); }
+    const sender = accountId ?? defaultSenderId(data!.accounts || []);
+    try { setData(await api<Detail>(`/${data!.batch.id}/prepare`, { templateId: Number(templateId), includeCommon, ...(sender ? { accountId: sender } : {}) })); setMessageDirty(false); toast.success('Prévia salva. Confira os destinatários antes de autorizar.'); }
     catch (error) { setReviewNeedsSync(true); throw error; }
   });
   const resolve = (id: string) => run(async () => {

@@ -38,7 +38,7 @@ function fixture(options={}) {
    if(options.oauthError)return Response.json({error:options.oauthError,error_description:'private-client-secret private-refresh-token'},{status:400});
    return Response.json({access_token:'private-access-token'});
   }
-  if(url.includes('userinfo'))return Response.json({email:'sender@example.test'});
+  if(url.includes('userinfo'))return Response.json({email:options.userEmail||'sender@example.test'});
   if(url.includes('/storage/'))return options.storageStatus?new Response('private-storage-secret',{status:options.storageStatus}):new Response(new Uint8Array([1,2]));
   if(url.includes('gmail.googleapis.com'))return Response.json(options.gmailStatus?{error:{message:'private-provider-content'}}:{id:'gmail-id'},{status:options.gmailStatus||200});
   assert.fail('unexpected fetch');
@@ -106,4 +106,23 @@ test('individual send rejects an account that is not the owner\'s before OAuth a
  const r=await f.send({accountId:99});
  assert.equal(r.status,404);
  assert.ok(!f.calls.some(x=>x.includes('googleapis.com')));
+});
+
+test('callback adds a different Google account as a second sender without touching the first',async()=>{
+ const f=fixture({userEmail:'Second@Example.test'});f.state.emailAccounts[0].isDefault=true;
+ assert.match((await f.callback()).headers.get('location'),/gmail=connected/);
+ assert.equal(f.state.emailAccounts.length,2);
+ assert.equal(f.state.emailAccounts[0].email,'sender@example.test');assert.equal(f.state.emailAccounts[0].isDefault,true);
+ assert.equal(f.state.emailAccounts[1].email,'Second@Example.test');assert.equal(f.state.emailAccounts[1].isDefault,false);
+});
+test('callback reconnects the same address in a different case instead of duplicating it',async()=>{
+ const f=fixture({userEmail:'SENDER@example.test',needsReconnect:true});
+ assert.match((await f.callback()).headers.get('location'),/gmail=connected/);
+ assert.equal(f.state.emailAccounts.length,1);assert.equal(f.state.emailAccounts[0].needsReconnect,false);
+});
+test('callback refuses a new account beyond the limit and changes nothing',async()=>{
+ const f=fixture({userEmail:'sixth@example.test'});
+ for(let id=2;id<=5;id++)f.state.emailAccounts.push({...f.state.emailAccounts[0],id,email:'u'+id+'@example.test'});
+ assert.match((await f.callback()).headers.get('location'),/gmail=limit/);
+ assert.equal(f.state.emailAccounts.length,5);
 });

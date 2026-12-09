@@ -20,7 +20,7 @@ export async function GET() {
   });
   // Campos antigos descrevem a conta padrão (compatibilidade).
   const main=pickSenderAccount(accounts);
-  return NextResponse.json({ accounts, maxAccounts:maxAccounts(), scopes:main?.scopes||[], configured:gmailConfigured(), connected:Boolean(main?.connected), deliveryEnabled:Boolean(main?.deliveryEnabled), needsReconnect:Boolean(main?.needsReconnect), account:main?{email:main.email,connectedAt:main.connectedAt}:null });
+  return NextResponse.json({ accounts, maxAccounts:maxAccounts(), scopes:main?.scopes||[], configured:gmailConfigured(), connected:accounts.some(account=>account.connected), deliveryEnabled:Boolean(main?.deliveryEnabled), needsReconnect:Boolean(main?.needsReconnect), account:main?{email:main.email,connectedAt:main.connectedAt}:null });
 }
 
 export async function PATCH(request:NextRequest) {

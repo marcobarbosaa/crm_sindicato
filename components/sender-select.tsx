@@ -5,8 +5,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 export type SenderAccount = { id: number; email: string; isDefault: boolean; connected: boolean };
 
-// Conta padrão, ou a primeira, quando nenhuma foi escolhida.
-export const defaultSenderId = (accounts: SenderAccount[]): number | null => (accounts.find(account => account.isDefault) ?? accounts[0])?.id ?? null;
+// Padrão, se utilizável; senão a primeira conectada; senão a padrão/primeira (o servidor explica a falha).
+export const defaultSenderId = (accounts: SenderAccount[]): number | null => {
+  const usableDefault = accounts.find(account => account.isDefault && account.connected);
+  return (usableDefault ?? accounts.find(account => account.connected) ?? accounts.find(account => account.isDefault) ?? accounts[0])?.id ?? null;
+};
 
 // Só aparece quando há mais de uma conta; com uma só, o envio usa a padrão sem perguntar.
 export function SenderSelect({ accounts, value, onChange, disabled }: { accounts: SenderAccount[]; value: number | null; onChange: (id: number) => void; disabled?: boolean }) {
