@@ -9,6 +9,7 @@ type Report = {
   items: { id: number; companyName: string; recipient: string; deliveryStatus: string; category: string | null; smtpStatus: string | null; diagnostic: string; bouncedAt: string | null }[];
   nextCursor: number | null; summary: Record<string, number>; enabled: boolean; completedAt: string | null;
   checkedAt: string | null; needsReconnect: boolean; syncError: string | null;
+  scanInProgress?: boolean; scanIncomplete?: boolean;
 };
 const categories = ["ADDRESS_NOT_FOUND", "DOMAIN_NOT_FOUND", "MAILBOX_FULL", "MESSAGE_REJECTED", "SPAM_REJECTED", "POLICY_REJECTION", "TEMPORARY_SERVER_FAILURE", "UNKNOWN"];
 const metrics = { sent: "Enviados pelo CRM", noKnownFailure: "Sem falha conhecida", addressNotFound: "Endereço inexistente", domainNotFound: "Domínio inexistente", mailboxFull: "Caixa cheia", blocked: "Bloqueados/recusados", temporary: "Falhas temporárias", unknown: "Falhas desconhecidas", pending: "Aguardando análise" };
@@ -58,7 +59,8 @@ export function CampaignDelivery({ campaignId }: { campaignId: number }) {
     {error && <p role="status">Não foi possível atualizar o relatório.</p>}
     {report?.needsReconnect && <p className="cm-notice">Reconecte o Gmail em Configurações para autorizar a análise de devoluções.</p>}
     {report && !report.enabled && <p>Esta campanha anterior à ativação do monitoramento não é analisada automaticamente.</p>}
-    {report?.syncError && <p role="status">{report.syncError === "PARTIAL_ANALYSIS" ? "Análise parcial: algumas notificações não puderam ser associadas com segurança." : "A análise está temporariamente indisponível. O servidor tentará novamente enquanto a campanha estiver na janela de acompanhamento."}</p>}
+    {report?.syncError && <p role="status">{report.syncError === "PARTIAL_ANALYSIS" ? "Análise parcial: alguma notificação de devolução não pôde ser lida ou associada a um envio com segurança. Por isso os envios sem devolução conhecida seguem em \"Aguardando análise\": não dá para afirmar que não houve falha." : "A análise está temporariamente indisponível. O servidor tentará novamente enquanto a campanha estiver na janela de acompanhamento."}</p>}
+    {report && report.enabled && !report.needsReconnect && !report.syncError && !report.completedAt && report.summary.pending > 0 && <p role="status" className="cm-notice">{report.scanInProgress ? "Análise em andamento: lendo as devoluções na caixa do Gmail. Os envios continuam em \"Aguardando análise\" até o fim da leitura." : report.checkedAt ? "Última leitura concluída. Novas devoluções ainda podem chegar." : "Análise ainda não iniciada: aguardando a próxima verificação automática (a cada poucos minutos)."}</p>}
     {report && <><p>{report.completedAt ? "Janela de análise encerrada." : "Devoluções podem aparecer após o envio. O acompanhamento continua por até 24 horas após a conclusão."} {report.checkedAt && `Última consulta: ${new Date(report.checkedAt).toLocaleString("pt-BR")}.`}</p>
       <div className="cm-delivery-stats">{Object.entries(metrics).map(([key, label]) => <div key={key}><strong>{report.summary[key] || 0}</strong><span>{label}</span></div>)}</div></>}
     <div className="cm-delivery-tools">

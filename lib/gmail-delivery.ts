@@ -10,6 +10,9 @@ import { DeliverySyncError, findOriginalProviderIds, listDeliveryCandidates, rea
 const CHECK_INTERVAL_MS = 10 * 60_000;
 const LEASE_MS = 5 * 60_000;
 const OVERLAP_MS = 10 * 60_000;
+// Páginas do Gmail (1 mensagem cada) lidas por execução do cron, dentro do prazo de 60 s.
+const MAX_PAGES_PER_RUN = 15;
+const PAGE_MARGIN_MS = 15_000;
 type Campaign = typeof emailCampaigns.$inferSelect;
 type Account = typeof emailAccounts.$inferSelect;
 type Bounce = { id: string; threadId: string | null; receivedAt: number };
@@ -111,7 +114,8 @@ async function checkCampaign(campaign: Campaign) {
     // Persist stable query bounds before paging. New mail cannot shift this page set.
     await db.update(gmailDeliverySyncState).set({ scanAfter: new Date(after), scanBefore: new Date(before), emailAccountId: account.id,
       accountConnectedAt: account.updatedAt, ...(reset ? { lastCheckedAt: null, pageToken: null, incomplete: false } : {}), updatedAt: now }).where(leasedState);
-    const page = await listDeliveryCandidates(accessToken, after, before, pageToken, deadline);
+    let page = await listDeliveryCandidates(accessToken, after, before, pageToken, deadline);
+    for (let pages = 1; ; pages++) {
     for (const id of page.ids) {
       try {
         const bounce = await readDeliveryCandidate(accessToken, id, deadline);
@@ -128,6 +132,9 @@ async function checkCampaign(campaign: Campaign) {
         if (error instanceof DeliverySyncError && ["MESSAGE_TOO_LARGE", "GMAIL_NOT_FOUND"].includes(error.code)) incomplete = true;
         else throw error;
       }
+    }
+    if (!page.nextPageToken || pages >= MAX_PAGES_PER_RUN || Date.now() >= deadline - PAGE_MARGIN_MS) break;
+    page = await listDeliveryCandidates(accessToken, after, before, page.nextPageToken, deadline);
     }
     await db.transaction(async tx => {
       // Fencing: an expired lease cannot move another invocation's checkpoint.

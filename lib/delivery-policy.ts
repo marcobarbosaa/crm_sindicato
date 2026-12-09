@@ -20,7 +20,7 @@ export function classifyDeliveryFailure(status: string, diagnostic: string) {
   if (code.startsWith("4.")) { category = "TEMPORARY_SERVER_FAILURE"; deliveryStatus = "TEMPORARY_FAILURE"; }
   else if (code === "5.2.2" || /mailbox full|quota exceeded|over quota/.test(text)) { category = "MAILBOX_FULL"; deliveryStatus = "MAILBOX_FULL"; }
   else if (code.startsWith("5.7.") || /spam|policy|blocked|blacklist/.test(text)) { category = /spam/.test(text) ? "SPAM_REJECTED" : "POLICY_REJECTION"; deliveryStatus = "BLOCKED"; }
-  else if (code === "5.1.1" || (!code && /\b(user unknown|no such user|address not found)\b/.test(text))) { category = "ADDRESS_NOT_FOUND"; deliveryStatus = "BOUNCED"; invalid = true; }
+  else if (code === "5.1.1" || (code === "5.5.0" && /mailbox unavailable/.test(text)) || (!code && /\b(user unknown|no such user|address not found)\b/.test(text))) { category = "ADDRESS_NOT_FOUND"; deliveryStatus = "BOUNCED"; invalid = true; }
   else if (code === "5.1.2" && /domain.*(not found|does not exist|non.?existent)|nxdomain|host.*not found/.test(text)) { category = "DOMAIN_NOT_FOUND"; deliveryStatus = "BOUNCED"; invalid = true; }
   else if (/temporary|try again later/.test(text)) { category = "TEMPORARY_SERVER_FAILURE"; deliveryStatus = "TEMPORARY_FAILURE"; }
   else if (/reject|refused/.test(text)) { category = "MESSAGE_REJECTED"; deliveryStatus = "BLOCKED"; }
