@@ -3,10 +3,11 @@ import type { reviewOverview } from '@/lib/smart-review-policy';
 import type { Attachment } from '@/lib/attachments';
 import type { SmartLimits } from '@/lib/smart-send-policy';
 import type { ReviewDocument } from './review-state';
+import type { SenderAccount } from '@/components/sender-select';
 
 export type SendItem = ReviewDocument & { sendStatus: string; deliveryStatus: string; deliveryError: string | null; subject: string | null; body: string | null; processingAt?: string | null; sentAt?: string | null; updatedAt?: string | null; deliveryCheckedAt?: string | null };
 export type SendBatch = { id: number; name: string; status: string; revision: number; templateId?: number | null; templateName: string | null; senderAddress: string | null; commonAttachments: Attachment[]; intervalSeconds: number; notice: string | null; nextRunAt?: string | null; confirmedAt?: string | null; completedAt?: string | null };
-export type SendDetail = { batch: SendBatch; items: SendItem[]; reviewSummary?: ReturnType<typeof reviewOverview>; limits: SmartLimits; dailyLimit: number; sender: string | null; signature?: string; timezone?: string;
+export type SendDetail = { batch: SendBatch; items: SendItem[]; reviewSummary?: ReturnType<typeof reviewOverview>; limits: SmartLimits; accounts?: SenderAccount[]; dailyLimit: number; sender: string | null; signature?: string; timezone?: string;
   quota?: { limit: number; used: number; available: number; resetsAt: string; checkedAt: string };
   summary: { documents: number; companies: number; eligible: number; blocked: number; duplicates: number; withoutEmail: number; excluded: number } };
 export type SendTemplate = { id: number; name: string; attachments: Attachment[] };
