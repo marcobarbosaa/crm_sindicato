@@ -1,7 +1,7 @@
 export class SmartSendError extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
 }
-export const SMART_DEFAULTS = { fileBytes: 4 * 1024 * 1024, batchFiles: 100, pages: 50, textChars: 200_000, draftHours: 24, retentionDays: 30, intervalSeconds: 60 };
+export const SMART_DEFAULTS = { fileBytes: 4 * 1024 * 1024, batchFiles: 100, pages: 50, textChars: 200_000, draftHours: 24, retentionDays: 30, intervalSeconds: 5 };
 export type SmartLimits = typeof SMART_DEFAULTS;
 export function smartLimits(config: (key: string) => string | undefined): SmartLimits {
   const bounded = (key: string, fallback: number, max: number) => {
@@ -13,7 +13,7 @@ export function smartLimits(config: (key: string) => string | undefined): SmartL
     pages: bounded('SMART_SEND_MAX_PAGES', 50, 100),
     draftHours: bounded('SMART_SEND_DRAFT_HOURS', 24, 168),
     retentionDays: bounded('SMART_SEND_RETENTION_DAYS', 30, 365),
-    intervalSeconds: bounded('SMART_SEND_INTERVAL_SECONDS', 60, 3600),
+    intervalSeconds: bounded('SMART_SEND_INTERVAL_SECONDS', 5, 3600),
   };
 }
 export function validateSmartFile(file: { name: string; type: string; size: number }, limits = SMART_DEFAULTS) {

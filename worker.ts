@@ -2,7 +2,7 @@
 
 // Different cron events have independent subrequest budgets. Promise.all inside
 // a single event does NOT create fresh Worker invocations.
-import { scheduledTask } from "./lib/worker-schedule";
+import { runWindow, scheduledTask } from "./lib/worker-schedule";
 import { guardApi, guardPage } from "./lib/api-guard";
 export default {
   // Every /api request passes the guard, so new routes are closed by default.
@@ -24,8 +24,9 @@ export default {
         } else if (task === "smart-send") {
           const { findDueSmartBatch, processSmartBatch } = await import("./lib/smart-send-runner");
           const batch = await findDueSmartBatch();
-          if (batch) await processSmartBatch(batch.ownerId, batch.id);
-          console.info({ ...event, status: "completed", smartBatches: batch ? 1 : 0 });
+          // One send per step; the window repeats it at the batch interval.
+          const sent = batch ? await runWindow(async () => Boolean((await processSmartBatch(batch.ownerId, batch.id) as { processed?: number } | undefined)?.processed), { intervalMs: batch.intervalSeconds * 1000 }) : 0;
+          console.info({ ...event, status: "completed", smartBatches: batch ? 1 : 0, smartSent: sent });
         } else if (task === "smart-files") {
           const { cleanupSmartFiles } = await import("./lib/smart-send-service");
           const cleanup = await cleanupSmartFiles(controller.scheduledTime);
