@@ -3,7 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { emailAccounts, emailCampaigns, emailTemplates } from "@/db/schema";
-import { pickSenderAccount } from "@/lib/sender-accounts";
+import { hasSenderAccount, pickSenderAccount } from "@/lib/sender-accounts";
 import { normalizeCnae } from "@/lib/cnae";
 
 const ownerId = () => "local-preview-user";
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
 
   const ownerAccounts = await db.select({ id: emailAccounts.id, isDefault: emailAccounts.isDefault }).from(emailAccounts).where(and(eq(emailAccounts.ownerId, owner), eq(emailAccounts.provider, "GMAIL")));
   const requestedAccountId = input.accountId == null ? null : Number(input.accountId);
-  if (requestedAccountId !== null && !ownerAccounts.some(account => account.id === requestedAccountId)) return NextResponse.json({ error: "Conta remetente não encontrada." }, { status: 404 });
+  if (requestedAccountId !== null && !hasSenderAccount(ownerAccounts, requestedAccountId)) return NextResponse.json({ error: "Conta remetente não encontrada." }, { status: 404 });
   const sender = pickSenderAccount(ownerAccounts, requestedAccountId);
   const batchSize = Number.isInteger(input.batchSize) ? Math.min(100, Math.max(1, Number(input.batchSize))) : 100;
   const intervalMinutes = Number.isInteger(input.intervalMinutes) ? Math.max(1, Number(input.intervalMinutes)) : 2;

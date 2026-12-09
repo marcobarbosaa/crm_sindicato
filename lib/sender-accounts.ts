@@ -18,14 +18,17 @@ export function decideConnect(existing: SenderAccountLite[], email: string, max:
   return { action: "insert", isDefault: existing.length === 0 };
 }
 
+// O driver do Postgres pode devolver ids como string; compara sempre como número.
+export const hasSenderAccount = (accounts: { id: number | string }[], id: number | string): boolean => accounts.some(account => Number(account.id) === Number(id));
+
 export function pickSenderAccount<T extends { id: number; isDefault: boolean }>(accounts: T[], requestedId?: number | null): T | undefined {
-  if (requestedId != null) return accounts.find(account => account.id === requestedId);
+  if (requestedId != null) return accounts.find(account => Number(account.id) === Number(requestedId));
   return accounts.find(account => account.isDefault) ?? [...accounts].sort((a, b) => a.id - b.id)[0];
 }
 
 export function nextDefaultAfterRemoval(accounts: SenderAccountLite[], removedId: number): number | null {
-  const removed = accounts.find(account => account.id === removedId);
+  const removed = accounts.find(account => Number(account.id) === Number(removedId));
   if (!removed?.isDefault) return null;
-  const remaining = accounts.filter(account => account.id !== removedId).sort((a, b) => a.id - b.id);
-  return remaining[0]?.id ?? null;
+  const remaining = accounts.filter(account => Number(account.id) !== Number(removedId)).sort((a, b) => Number(a.id) - Number(b.id));
+  return remaining[0] ? Number(remaining[0].id) : null;
 }
