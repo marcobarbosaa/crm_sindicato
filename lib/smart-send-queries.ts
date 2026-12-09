@@ -9,6 +9,8 @@ import { parseSmartContract, smartNumericId } from './smart-send-contract';
 import { reviewOverview } from './smart-review-policy';
 import { dailyCampaignUsage } from './campaign-quota';
 import { sendingDayWindow } from './settings';
+import { GMAIL_SEND_SCOPE } from './gmail';
+import { pickSenderAccount } from './sender-accounts';
 
 // Explicit read projection: retain review previews and audit status, leave storage,
 // delivery cursors and leases in the database. Never use this for send decisions.
@@ -42,7 +44,9 @@ export async function getSmartBatch(owner: string, id: number) {
   const { start, next } = sendingDayWindow(settings?.timezone);
   const [{ used }] = await db.select({ used: sql<number>`count(*)` }).from(emailMessages).where(dailyCampaignUsage(owner, start, next));
   const dailyLimit = settings?.dailySendLimit || 100;
-  const [account] = await db.select({ email: emailAccounts.email }).from(emailAccounts).where(and(eq(emailAccounts.ownerId, owner), eq(emailAccounts.provider, 'GMAIL')));
+  const accountRows = await db.select({ id: emailAccounts.id, email: emailAccounts.email, isDefault: emailAccounts.isDefault, scopes: emailAccounts.scopes, needsReconnect: emailAccounts.needsReconnect }).from(emailAccounts).where(and(eq(emailAccounts.ownerId, owner), eq(emailAccounts.provider, 'GMAIL'))).orderBy(asc(emailAccounts.id));
+  const account = pickSenderAccount(accountRows.map(row => ({ ...row, id: Number(row.id) })), null);
+  const accounts = accountRows.map(row => ({ id: Number(row.id), email: row.email, isDefault: row.isDefault, connected: row.scopes.split(/s+/).includes(GMAIL_SEND_SCOPE) && !row.needsReconnect }));
   const candidateIds = new Set<number>();
   const companyIds = new Set<number | null>();
   const summary = { documents: rows.length, companies: 0, eligible: 0, blocked: 0, duplicates: 0, withoutEmail: 0, excluded: 0 };
@@ -61,7 +65,7 @@ export async function getSmartBatch(owner: string, id: number) {
   const byId = new Map(suggestions.map(company => [Number(company.id), company]));
   return { batch: { ...batch, id: parseSmartContract(smartNumericId, batch.id, 'batch-detail-id') }, items: rows.map(row => ({ ...row, suggestions: [...new Set(row.candidates)].flatMap(id => {
     const company = byId.get(Number(id)); return company ? [company] : [];
-  }) })), summary, reviewSummary: reviewOverview(rows), limits: smartLimits(storageConfig), dailyLimit, sender: account?.email || null,
+  }) })), summary, reviewSummary: reviewOverview(rows), limits: smartLimits(storageConfig), dailyLimit, sender: account?.email || null, accounts,
     signature: settings?.signature || '', timezone: settings?.timezone || 'America/Sao_Paulo',
     quota: { limit: dailyLimit, used: Number(used), available: Math.max(0, dailyLimit - Number(used)), resetsAt: next, checkedAt: new Date() } };
 }

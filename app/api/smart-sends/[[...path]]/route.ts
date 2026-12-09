@@ -96,8 +96,8 @@ async function handle(request: NextRequest, context: Context) {
       }
       if (method === 'POST' && path.length === 2 && path[1] === 'prepare') {
         const { prepareSmartBatch } = await import('@/lib/smart-send-service');
-        const input = z.object({ templateId: z.number().int().positive(), includeCommon: z.boolean() }).strict().parse(await json(request));
-        await prepareSmartBatch(owner, id, input.templateId, input.includeCommon); return response(await getSmartBatch(owner, id));
+        const input = z.object({ templateId: z.number().int().positive(), includeCommon: z.boolean(), accountId: z.number().int().positive().optional() }).strict().parse(await json(request));
+        await prepareSmartBatch(owner, id, input.templateId, input.includeCommon, input.accountId); return response(await getSmartBatch(owner, id));
       }
       if (method === 'POST' && path.length === 2 && path[1] === 'control') {
         const { controlSmartBatch } = await import('@/lib/smart-send-service');

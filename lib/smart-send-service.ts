@@ -8,6 +8,7 @@ import { SmartSendError, smartLimits, validateSmartFile, recipientReview, person
 import { contentHash, smartStorage } from './smart-send-storage';
 import { extractCnpjs, matchPdfCompany, normalizeName } from './pdf-company-matcher';
 import { GMAIL_SEND_SCOPE } from './gmail';
+import { pickSenderAccount } from './sender-accounts';
 import { importResult, IMPORT_LEASE_MS } from './smart-import-protocol';
 import { ownedBatch, ownedItems } from './smart-send-scope';
 import { lockBatchImports, processBatchDeletion } from './smart-batch-management';
@@ -124,13 +125,14 @@ export async function reviewSmartItem(owner: string, batchId: number, id: string
     await invalidate(tx, owner, batchId);
   });
 }
-export async function prepareSmartBatch(owner: string, id: number, templateId: number, includeCommon: boolean) {
+export async function prepareSmartBatch(owner: string, id: number, templateId: number, includeCommon: boolean, accountId?: number) {
   return getDb().transaction(async tx => {
     editable(await requireBatch(owner, id, tx));
     const [template] = await tx.select().from(emailTemplates).where(and(eq(emailTemplates.id, templateId), eq(emailTemplates.ownerId, owner))).for('share');
     if (!template) throw new SmartSendError('Template não encontrado.');
     const [settings] = await tx.select().from(crmSettings).where(eq(crmSettings.ownerId, owner));
-    const [account] = await tx.select().from(emailAccounts).where(and(eq(emailAccounts.ownerId, owner), eq(emailAccounts.provider, 'GMAIL')));
+    const ownerAccounts = await tx.select().from(emailAccounts).where(and(eq(emailAccounts.ownerId, owner), eq(emailAccounts.provider, 'GMAIL')));
+    const account = pickSenderAccount(ownerAccounts, accountId ?? null);
     if (!account || account.needsReconnect || !account.scopes.split(/\s+/).includes(GMAIL_SEND_SCOPE)) throw new SmartSendError('Conecte ou reconecte o Gmail em Configurações.', 409);
     const ids = includeCommon ? (await tx.select({ id: templateAttachments.id }).from(templateAttachments).where(and(eq(templateAttachments.ownerId, owner), eq(templateAttachments.templateId, templateId)))).map(a => a.id) : [];
     const common = await selectAttachments(tx, owner, ids, templateId);

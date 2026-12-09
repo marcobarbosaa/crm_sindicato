@@ -423,3 +423,25 @@ test('rota legada compartilha lease/cota e timeout reserva resultado incerto', a
   const response = await route.POST(request()); assert.equal(response.status, 200); assert.equal((await response.json()).uncertain, 1);
   assert.equal((await db.select().from(emailMessages))[0].status, 'UNCERTAIN');
 });
+
+test('preparar com accountId grava a conta escolhida, lista as contas e rejeita conta de outro proprietário', async () => {
+  const now = new Date(), scopes = actualGmail.GMAIL_SEND_SCOPE;
+  await db.update(emailAccounts).set({ isDefault: true });
+  const [second] = await db.insert(emailAccounts).values({ ownerId: owner, email: 'second@example.test', encryptedRefreshToken: 'synthetic', scopes, connectedAt: now, updatedAt: now }).returning();
+  const [foreign] = await db.insert(emailAccounts).values({ ownerId: 'foreign', email: 'foreign@example.test', encryptedRefreshToken: 'synthetic', scopes, connectedAt: now, updatedAt: now }).returning();
+  const item = await upload('11222333000181 documento da conta escolhida', 'conta.pdf');
+  await service.reviewSmartItem(owner, batchId, item.id, { confirm: true });
+  await assert.rejects(service.prepareSmartBatch(owner, batchId, templateId, false, Number(foreign.id)));
+  await service.prepareSmartBatch(owner, batchId, templateId, false, Number(second.id));
+  const detail = await service.getSmartBatch(owner, batchId);
+  assert.equal(detail.batch.accountId, Number(second.id)); assert.equal(detail.batch.senderAddress, 'second@example.test');
+  assert.deepEqual(detail.accounts.map(a => a.email).sort(), ['second@example.test', 'sender@example.test']);
+});
+test('preparar sem accountId usa a conta padrão', async () => {
+  const now = new Date(), scopes = actualGmail.GMAIL_SEND_SCOPE;
+  await db.insert(emailAccounts).values({ ownerId: owner, email: 'first@example.test', encryptedRefreshToken: 'synthetic', scopes, connectedAt: now, updatedAt: now, isDefault: true });
+  const item = await upload('11222333000181 documento padrão', 'padrao.pdf');
+  await service.reviewSmartItem(owner, batchId, item.id, { confirm: true });
+  await service.prepareSmartBatch(owner, batchId, templateId, false);
+  assert.equal((await service.getSmartBatch(owner, batchId)).batch.senderAddress, 'first@example.test');
+});
