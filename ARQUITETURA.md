@@ -14,6 +14,8 @@ O runtime atual é Vinext/Cloudflare Worker com Drizzle e PostgreSQL no Supabase
 
 `lib/delivery-parser.ts` interpreta DSN MIME limitado; `lib/delivery-policy.ts` concentra classificação e sanitização puras; `lib/gmail-delivery-client.ts` contém somente chamadas de leitura ao Google com timeout, streaming limitado e redirects desabilitados. A autorização acrescenta `gmail.readonly` sem substituir `gmail.send`; criptografia AES-GCM continua em `lib/gmail.ts`.
 
+`email_accounts` admite várias contas Gmail por proprietário (uma padrão, `lib/sender-accounts.ts` concentra as regras de escolha); `email_campaigns.account_id` fixa a conta da campanha, usada pelo runner e pela reconciliação de devoluções.
+
 `email_delivery_events` é a auditoria idempotente vinculada à mensagem enviada, destinatário e campanha. `gmail_delivery_sync_state` armazena paginação e lease por conta/campanha. O resultado de entrega no destinatário é separado do estado de envio. A alteração mínima no runner gera/persiste o Message-ID RFC e a conta remetente para correlação segura.
 
 `GET /api/email-campaigns/:id/delivery` verifica campanha/proprietário e retorna relatório paginado ou CSV seguro. O componente `CampaignDelivery` integra o monitor existente. `PATCH /api/companies/:id/email-status` permite revisão manual com comparação do endereço atual. Um trigger PostgreSQL reseta o status quando o endereço muda, inclusive por importação. Preview/prepare compartilham a seleção do destinatário e separam ausentes de inválidos conhecidos.

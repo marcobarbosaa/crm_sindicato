@@ -102,6 +102,8 @@ Em hospedagem, proteger **todo o CRM e todas as suas rotas** com Cloudflare Acce
 
 O módulo verifica assinatura RS256, issuer, audience, expiração e claims do JWT de Access. Não confia no header de e-mail isolado, em owner enviado pelo navegador ou no nome do arquivo para gerar caminhos. A identidade é mapeada no servidor. Sem configuração válida, falha fechado. Mutações exigem Origin da própria aplicação; PDFs são retornados por endpoint autenticado, com `no-store`, `nosniff` e CSP restritiva, sem URL pública ou token em query string.
 
+Cada lote guarda a conta Gmail remetente escolhida na etapa de confirmação (a padrão, se nada for escolhido) e o runner só envia por ela. Veja "Várias contas remetentes" no README.
+
 O mapa permite resolução de proprietários nos serviços novos, mas **não torna as outras seções multiusuário**. Não provisionar workspaces de proprietários diferentes pela UI legada. Uma futura autenticação central do CRM é uma evolução separada.
 
 Referência de implementação: [validação de JWT Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/).
