@@ -1,7 +1,7 @@
 // A logical batch is independent of the bounded work performed by one invocation.
-export const TECHNICAL_CHUNK_SIZE = 10;
+export const TECHNICAL_CHUNK_SIZE = 50;
 export const MAX_ATTEMPTS = 3;
-export const CHUNK_DEADLINE_MS = 60_000;
+export const CHUNK_DEADLINE_MS = 120_000;
 export const INFRASTRUCTURE_NOTICE = "Processamento adiado. Limite temporário ou indisponibilidade da infraestrutura. Será tentado novamente.";
 export const UNCERTAIN_NOTICE = "O envio pode ter sido aceito pelo Gmail. Revise antes de autorizar outro envio.";
 export type FailureCategory = "PERMANENT_PROVIDER_FAILURE" | "RETRYABLE_PROVIDER_FAILURE" | "INFRASTRUCTURE_FAILURE" | "UNCERTAIN_DELIVERY";

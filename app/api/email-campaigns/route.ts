@@ -60,8 +60,8 @@ export async function POST(request: NextRequest) {
   const requestedAccountId = input.accountId == null ? null : Number(input.accountId);
   if (requestedAccountId !== null && !ownerAccounts.some(account => account.id === requestedAccountId)) return NextResponse.json({ error: "Conta remetente não encontrada." }, { status: 404 });
   const sender = pickSenderAccount(ownerAccounts, requestedAccountId);
-  const batchSize = Number.isInteger(input.batchSize) ? Math.min(100, Math.max(1, Number(input.batchSize))) : 25;
-  const intervalMinutes = Number.isInteger(input.intervalMinutes) ? Math.max(1, Number(input.intervalMinutes)) : 10;
+  const batchSize = Number.isInteger(input.batchSize) ? Math.min(100, Math.max(1, Number(input.batchSize))) : 100;
+  const intervalMinutes = Number.isInteger(input.intervalMinutes) ? Math.max(1, Number(input.intervalMinutes)) : 2;
   const cnaeRaw = input.audience?.cnae?.trim() || "";
   const cnaeCode = cnaeRaw ? normalizeCnae(cnaeRaw) : null;
   if (cnaeRaw && !cnaeCode) return NextResponse.json({ error: "CNAE inválido na seleção de destinatários." }, { status: 400 });
