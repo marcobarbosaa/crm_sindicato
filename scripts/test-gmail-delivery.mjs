@@ -112,6 +112,7 @@ function fixture(options = {}) {
 
 for(const [status,diagnostic,category,delivery,invalid] of [
   ['5.1.1','smtp; 550 user unknown','ADDRESS_NOT_FOUND','BOUNCED',true],
+  ['5.5.0','smtp; 550 5.5.0 Requested action not taken: mailbox unavailable (S2017062302)','ADDRESS_NOT_FOUND','BOUNCED',true],
   ['5.1.2','smtp; 550 domain does not exist (NXDOMAIN)','DOMAIN_NOT_FOUND','BOUNCED',true],
   ['5.2.2','smtp; mailbox full','MAILBOX_FULL','MAILBOX_FULL',false],
   ['4.1.1','smtp; user unknown; try again later','TEMPORARY_SERVER_FAILURE','TEMPORARY_FAILURE',false],

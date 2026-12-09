@@ -40,7 +40,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     const [counts, [sync], ownerAccounts] = await Promise.all([
       db.select({ status: emailCampaignRecipients.deliveryStatus, category: emailCampaignRecipients.deliveryFailureCategory, total: sql<number>`count(*)` })
         .from(emailCampaignRecipients).where(ownedRecipients).groupBy(emailCampaignRecipients.deliveryStatus, emailCampaignRecipients.deliveryFailureCategory),
-      db.select({ lastError: gmailDeliverySyncState.lastError, lastCheckedAt: gmailDeliverySyncState.lastCheckedAt }).from(gmailDeliverySyncState)
+      db.select({ lastError: gmailDeliverySyncState.lastError, lastCheckedAt: gmailDeliverySyncState.lastCheckedAt, pageToken: gmailDeliverySyncState.pageToken, incomplete: gmailDeliverySyncState.incomplete }).from(gmailDeliverySyncState)
         .where(and(eq(gmailDeliverySyncState.campaignId, id), eq(gmailDeliverySyncState.ownerId, owner))).limit(1),
       db.select({ id: emailAccounts.id, isDefault: emailAccounts.isDefault, scopes: emailAccounts.scopes, needsReconnect: emailAccounts.needsReconnect }).from(emailAccounts)
         .where(and(eq(emailAccounts.ownerId, owner), eq(emailAccounts.provider, "GMAIL"))),
@@ -53,7 +53,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       mailboxFull: sum(row => row.status === "MAILBOX_FULL"), blocked: sum(row => row.status === "BLOCKED"),
       temporary: sum(row => row.status === "TEMPORARY_FAILURE"), unknown: sum(row => row.status === "UNKNOWN_FAILURE"),
     }, enabled: campaign.deliveryMonitoringEnabled, completedAt: campaign.deliveryCompletedAt, checkedAt: campaign.deliveryCheckedAt,
-    needsReconnect: !account || account.needsReconnect || !hasDeliveryScope(account.scopes), syncError: sync?.lastError || null,
+    needsReconnect: !account || account.needsReconnect || !hasDeliveryScope(account.scopes), syncError: sync?.lastError || null, scanInProgress: Boolean(sync?.pageToken), scanIncomplete: Boolean(sync?.incomplete),
     }, { headers: { "Cache-Control": "no-store" } });
   });
 }
