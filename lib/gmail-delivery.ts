@@ -2,6 +2,7 @@ import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-or
 import { getDb, withCampaignDb } from "@/db";
 import { activityLogs, companies, emailAccounts, emailCampaignRecipients, emailCampaigns, emailDeliveryEvents, emailMessages, gmailDeliverySyncState } from "@/db/schema";
 import { decryptToken, GmailOAuthError, hasDeliveryScope, refreshAccessToken } from "./gmail";
+import { pickSenderAccount } from "./sender-accounts";
 import { correlateDeliveryNotice, parseDeliveryStatus, type DeliveryNotice } from "./delivery-parser";
 import { DELIVERY_LOOKBACK_MS, DELIVERY_WINDOW_MS } from "./delivery-policy";
 import { DeliverySyncError, findOriginalProviderIds, listDeliveryCandidates, readDeliveryCandidate } from "./gmail-delivery-client";
@@ -83,7 +84,8 @@ async function checkCampaign(campaign: Campaign) {
   const db = getDb(), owner = campaign.ownerId, now = new Date();
   const deadline = Date.now() + 60_000;
   const ownedCampaign = and(eq(emailCampaigns.id, campaign.id), eq(emailCampaigns.ownerId, owner));
-  const [account] = await db.select().from(emailAccounts).where(and(eq(emailAccounts.ownerId, owner), eq(emailAccounts.provider, "GMAIL"))).limit(1);
+  const ownerAccounts = await db.select().from(emailAccounts).where(and(eq(emailAccounts.ownerId, owner), eq(emailAccounts.provider, "GMAIL")));
+  const account = pickSenderAccount(ownerAccounts, campaign.accountId ?? null);
   if (!account) {
     await db.update(emailCampaigns).set({ deliveryNextCheckAt: new Date(+now + CHECK_INTERVAL_MS) }).where(ownedCampaign);
     return { outcome: "account_missing" };

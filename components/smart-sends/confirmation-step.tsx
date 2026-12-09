@@ -2,11 +2,12 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, RefreshCw, Send, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { SenderSelect } from '@/components/sender-select';
 import { eligibleItems, formatSendTime, type SendDetail, type SendTemplate } from './send-view-state';
 
-export function ConfirmationStep({ data, templates, templateId, includeCommon, ready, confirmed, busy, needsSync, onTemplate, onCommon, onPrepare, onConfirm, onStart, onBack, onRefresh }: {
-  data: SendDetail; templates: SendTemplate[]; templateId: string; includeCommon: boolean; ready: boolean; confirmed: boolean; busy: boolean; needsSync: boolean;
-  onTemplate: (value: string) => void; onCommon: (value: boolean) => void; onPrepare: () => void; onConfirm: (value: boolean) => void; onStart: () => void; onBack: () => void; onRefresh: () => void;
+export function ConfirmationStep({ data, templates, templateId, includeCommon, accountId, ready, confirmed, busy, needsSync, onTemplate, onAccount, onCommon, onPrepare, onConfirm, onStart, onBack, onRefresh }: {
+  data: SendDetail; templates: SendTemplate[]; templateId: string; includeCommon: boolean; accountId: number | null; ready: boolean; confirmed: boolean; busy: boolean; needsSync: boolean;
+  onTemplate: (value: string) => void; onAccount: (id: number) => void; onCommon: (value: boolean) => void; onPrepare: () => void; onConfirm: (value: boolean) => void; onStart: () => void; onBack: () => void; onRefresh: () => void;
 }) {
   const [page, setPage] = useState(0), [previewId, setPreviewId] = useState<string | null>(null);
   const eligible = useMemo(() => eligibleItems(data.items), [data.items]);
@@ -23,6 +24,7 @@ export function ConfirmationStep({ data, templates, templateId, includeCommon, r
     <small>Quota compartilhada com os demais envios do CRM, consultada em {formatSendTime(data.quota?.checkedAt, data.timezone)}. Este resumo não reserva capacidade; o processador confere o saldo antes de cada envio. Horários em {data.timezone || 'America/Sao_Paulo'}.</small>
     {data.quota && data.quota.available < data.summary.eligible && <p className="smart-notice">O saldo atual não comporta todo o lote. Os documentos restantes aguardam a disponibilidade de quota, conforme a política existente.</p>}
     <section className="smart-confirmation-config" aria-label="Configuração de mensagem"><h3>Mensagem e anexos</h3>
+      {!ready && <SenderSelect accounts={data.accounts || []} value={accountId} onChange={onAccount} disabled={busy || needsSync} />}
       <label>Template<select disabled={busy || needsSync} value={templateId} onChange={event => onTemplate(event.target.value)}><option value="">Selecione um template</option>{templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       {!templates.length && <p>Nenhum template disponível. Cadastre um template na seção Templates antes de preparar o lote.</p>}
       {!!template?.attachments.length && <label className="smart-check"><input type="checkbox" checked={includeCommon} disabled={busy || needsSync} onChange={event => onCommon(event.target.checked)} />Incluir anexos comuns em todas as mensagens: {template.attachments.map(a => a.name).join(', ')}</label>}

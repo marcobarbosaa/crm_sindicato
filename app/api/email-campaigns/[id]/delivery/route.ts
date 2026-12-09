@@ -4,6 +4,7 @@ import { getDb, withCampaignDb } from "@/db";
 import { companies, emailAccounts, emailCampaignRecipients, emailCampaigns, gmailDeliverySyncState } from "@/db/schema";
 import { csvCell, deliveryLabels, safeDiagnostic } from "@/lib/delivery-policy";
 import { hasDeliveryScope } from "@/lib/gmail";
+import { pickSenderAccount } from "@/lib/sender-accounts";
 
 const CATEGORIES = ["ADDRESS_NOT_FOUND", "DOMAIN_NOT_FOUND", "MAILBOX_FULL", "MESSAGE_REJECTED", "SPAM_REJECTED", "TEMPORARY_SERVER_FAILURE", "POLICY_REJECTION", "UNKNOWN"];
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -36,14 +37,15 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       return new Response("\uFEFF" + content, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="campanha-${id}-entrega.csv"`,
         "Cache-Control": "no-store", "X-Next-Cursor": nextCursor === null ? "" : String(nextCursor) } });
     }
-    const [counts, [sync], [account]] = await Promise.all([
+    const [counts, [sync], ownerAccounts] = await Promise.all([
       db.select({ status: emailCampaignRecipients.deliveryStatus, category: emailCampaignRecipients.deliveryFailureCategory, total: sql<number>`count(*)` })
         .from(emailCampaignRecipients).where(ownedRecipients).groupBy(emailCampaignRecipients.deliveryStatus, emailCampaignRecipients.deliveryFailureCategory),
       db.select({ lastError: gmailDeliverySyncState.lastError, lastCheckedAt: gmailDeliverySyncState.lastCheckedAt }).from(gmailDeliverySyncState)
         .where(and(eq(gmailDeliverySyncState.campaignId, id), eq(gmailDeliverySyncState.ownerId, owner))).limit(1),
-      db.select({ scopes: emailAccounts.scopes, needsReconnect: emailAccounts.needsReconnect }).from(emailAccounts)
-        .where(and(eq(emailAccounts.ownerId, owner), eq(emailAccounts.provider, "GMAIL"))).limit(1),
+      db.select({ id: emailAccounts.id, isDefault: emailAccounts.isDefault, scopes: emailAccounts.scopes, needsReconnect: emailAccounts.needsReconnect }).from(emailAccounts)
+        .where(and(eq(emailAccounts.ownerId, owner), eq(emailAccounts.provider, "GMAIL"))),
     ]);
+    const account = pickSenderAccount(ownerAccounts, campaign.accountId ?? null);
     const sum = (predicate: (row: typeof counts[number]) => boolean) => counts.filter(predicate).reduce((total, row) => total + Number(row.total), 0);
     return NextResponse.json({ items, nextCursor, summary: {
       sent: sum(() => true), pending: sum(row => row.status === "PENDING"), noKnownFailure: sum(row => row.status === "NO_KNOWN_FAILURE"),

@@ -5,6 +5,7 @@ import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-or
 import { getDb, withCampaignDb } from "@/db";
 import { activityLogs, campaignOwnerLeases, crmSettings, emailAccounts, emailCampaignRecipients, emailCampaigns, emailMessages, emailTemplates } from "@/db/schema";
 import { loadSendAttachments } from "@/lib/attachment-service";
+import { pickSenderAccount } from "@/lib/sender-accounts";
 import { syncCampaignCounters } from "@/lib/campaign-counters";
 import { GmailOAuthError, decryptToken, encodeRawEmail, refreshAccessToken } from "@/lib/gmail";
 import { CHUNK_DEADLINE_MS, INFRASTRUCTURE_NOTICE, MAX_ATTEMPTS, TECHNICAL_CHUNK_SIZE, UNCERTAIN_NOTICE, classifyGmailFailure, classifyRuntimeFailure, isSubrequestLimit, providerRecipientStatus, staleDisposition } from "@/lib/campaign-policy";
@@ -143,7 +144,9 @@ async function processChunk(ownerId: string, campaignId: number) {
     logicalBatch = batch.logicalBatch;
     if (!batch.remaining || !batch.recipients.length) return { processed: 0, ...await finalize(!batch.remaining ? batch.nextDailyWindow : undefined) };
     stage = "gmail-account";
-    const [account] = await db.select().from(emailAccounts).where(and(eq(emailAccounts.ownerId, ownerId), eq(emailAccounts.provider, "GMAIL"))).limit(1);
+    const ownerAccounts = await db.select().from(emailAccounts).where(and(eq(emailAccounts.ownerId, ownerId), eq(emailAccounts.provider, "GMAIL")));
+    // A campanha usa só a conta gravada nela; sem conta gravada (legado), a padrão.
+    const account = pickSenderAccount(ownerAccounts, campaign.accountId ?? null);
     if (!account || !account.scopes.split(/\s+/).includes(SEND_SCOPE)) throw new Error("Gmail indisponível.");
     stage = "template";
     const [template] = await db.select().from(emailTemplates).where(and(eq(emailTemplates.id, Number(campaign.templateId)), eq(emailTemplates.ownerId, ownerId))).limit(1);

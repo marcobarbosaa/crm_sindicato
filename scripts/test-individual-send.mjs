@@ -38,7 +38,7 @@ function fixture(options={}) {
    if(options.oauthError)return Response.json({error:options.oauthError,error_description:'private-client-secret private-refresh-token'},{status:400});
    return Response.json({access_token:'private-access-token'});
   }
-  if(url.includes('userinfo'))return Response.json({email:'sender@example.test'});
+  if(url.includes('userinfo'))return Response.json({email:options.userEmail||'sender@example.test'});
   if(url.includes('/storage/'))return options.storageStatus?new Response('private-storage-secret',{status:options.storageStatus}):new Response(new Uint8Array([1,2]));
   if(url.includes('gmail.googleapis.com'))return Response.json(options.gmailStatus?{error:{message:'private-provider-content'}}:{id:'gmail-id'},{status:options.gmailStatus||200});
   assert.fail('unexpected fetch');
@@ -70,7 +70,7 @@ test('new refresh token is tested, encrypted, persisted and clears reconnect',as
 test('no new refresh token never reports connected or reuses old authorization',async()=>{const f=fixture({noRefresh:true,needsReconnect:true});const r=await f.callback();assert.match(r.headers.get('location'),/gmail=error/);assert.equal(f.state.emailAccounts[0].encryptedRefreshToken,'encrypted');assert.equal(f.state.emailAccounts[0].needsReconnect,true);});
 test('invalid new refresh token cannot replace the old invalid token',async()=>{const f=fixture({oauthError:'invalid_grant',needsReconnect:true});assert.match((await f.callback()).headers.get('location'),/gmail=error/);assert.equal(f.state.emailAccounts[0].needsReconnect,true);});
 test('callback state is single use',async()=>{const f=fixture();await f.callback();assert.match((await f.callback()).headers.get('location'),/gmail=invalid-state/);});
-test('connect keeps official offline consent parameters and original scope',async()=>{const f=fixture({needsReconnect:true});const r=await f.load('app/api/gmail/connect/route').GET(new Request('https://app.test/api/gmail/connect'));const u=new URL(r.headers.get('location'));assert.equal(u.searchParams.get('access_type'),'offline');assert.equal(u.searchParams.get('prompt'),'consent');assert.equal(u.searchParams.get('redirect_uri'),'https://app.test/api/gmail/callback');assert.equal(u.searchParams.get('scope'),'openid email https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly');assert.ok(u.searchParams.get('state'));});
+test('connect keeps official offline consent parameters and original scope',async()=>{const f=fixture({needsReconnect:true});const r=await f.load('app/api/gmail/connect/route').GET(new Request('https://app.test/api/gmail/connect'));const u=new URL(r.headers.get('location'));assert.equal(u.searchParams.get('access_type'),'offline');assert.equal(u.searchParams.get('prompt'),'select_account consent');assert.equal(u.searchParams.get('redirect_uri'),'https://app.test/api/gmail/callback');assert.equal(u.searchParams.get('scope'),'openid email https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly');assert.ok(u.searchParams.get('state'));});
 test('success logs never contain tokens, email content, attachment names or credentials',async()=>{const f=fixture({rows:[row()]});await f.send({attachmentIds:[row().id]});assert.ok(!JSON.stringify(f.logs).includes('private-'));assert.ok(!JSON.stringify(f.logs).includes('example.test'));});
 
 test('template attachments are resolved when attachmentIds is omitted',async()=>{const file={...row(),templateId:1};const f=fixture({template:true,rows:[file]});assert.equal((await f.send({templateId:1})).status,200);assert.equal(f.state.emailMessages[0].attachments.length,1);assert.ok(f.calls.includes('transaction'));});
@@ -84,3 +84,45 @@ test('database and Worker codes survive safely without free-form error text',()=
 
 test('storage redirect is rejected with a precise safe code before OAuth',async()=>{const f=fixture({rows:[row()],storageStatus:302});const d=await(await f.send({attachmentIds:[row().id]})).json();assert.equal(d.errorCode,'STORAGE_REDIRECT_REJECTED');assert.ok(!f.calls.some(x=>x.includes('googleapis.com')));});
 test('Gmail redirect is rejected without following its destination',async()=>{const f=fixture({gmailStatus:307});const d=await(await f.send()).json();assert.equal(d.errorCode,'GMAIL_REDIRECT_REJECTED');assert.ok(!JSON.stringify(f.logs).includes('private-'));});
+
+async function withSecondAccount(f){
+ const gmail=f.load('lib/gmail');
+ f.state.emailAccounts[0].isDefault=true;
+ f.state.emailAccounts.push({...f.state.emailAccounts[0],id:2,email:'second@example.test',isDefault:false,encryptedRefreshToken:await gmail.encryptToken('private-old-refresh')});
+}
+test('individual send uses the chosen sender account instead of the default',async()=>{
+ const f=fixture();await withSecondAccount(f);
+ assert.equal((await f.send({accountId:2})).status,200);
+ assert.equal(f.state.emailMessages[0].senderAddress,'second@example.test');
+ assert.equal(f.state.emailMessages[0].emailAccountId,2);
+});
+test('individual send without accountId uses the default account',async()=>{
+ const f=fixture();await withSecondAccount(f);
+ assert.equal((await f.send()).status,200);
+ assert.equal(f.state.emailMessages[0].senderAddress,'sender@example.test');
+});
+test('individual send rejects an account that is not the owner\'s before OAuth and Gmail',async()=>{
+ const f=fixture();await withSecondAccount(f);
+ const r=await f.send({accountId:99});
+ assert.equal(r.status,404);
+ assert.ok(!f.calls.some(x=>x.includes('googleapis.com')));
+});
+
+test('callback adds a different Google account as a second sender without touching the first',async()=>{
+ const f=fixture({userEmail:'Second@Example.test'});f.state.emailAccounts[0].isDefault=true;
+ assert.match((await f.callback()).headers.get('location'),/gmail=connected/);
+ assert.equal(f.state.emailAccounts.length,2);
+ assert.equal(f.state.emailAccounts[0].email,'sender@example.test');assert.equal(f.state.emailAccounts[0].isDefault,true);
+ assert.equal(f.state.emailAccounts[1].email,'Second@Example.test');assert.equal(f.state.emailAccounts[1].isDefault,false);
+});
+test('callback reconnects the same address in a different case instead of duplicating it',async()=>{
+ const f=fixture({userEmail:'SENDER@example.test',needsReconnect:true});
+ assert.match((await f.callback()).headers.get('location'),/gmail=connected/);
+ assert.equal(f.state.emailAccounts.length,1);assert.equal(f.state.emailAccounts[0].needsReconnect,false);
+});
+test('callback refuses a new account beyond the limit and changes nothing',async()=>{
+ const f=fixture({userEmail:'sixth@example.test'});
+ for(let id=2;id<=5;id++)f.state.emailAccounts.push({...f.state.emailAccounts[0],id,email:'u'+id+'@example.test'});
+ assert.match((await f.callback()).headers.get('location'),/gmail=limit/);
+ assert.equal(f.state.emailAccounts.length,5);
+});

@@ -307,3 +307,20 @@ test('legacy database CHECK rejects PREPARED before Gmail and reports SQLSTATE i
  const summary=f.logs.find(l=>l.event==='campaign.chunk'&&l.deferred===1);
  assert.deepEqual(summary.deferredReason,result.deferredReason);assert.equal(JSON.stringify(f.logs).includes('private'),false);
 });
+
+test('campaign stays on its own sender account and never falls back to another one', async () => {
+  const f = fixture(2);
+  f.state.emailAccounts[0].id = 1; f.state.emailAccounts[0].isDefault = true;
+  f.state.emailAccounts.push({ id: 2, ownerId: 'local-preview-user', provider: 'GMAIL', isDefault: false, scopes: 'https://www.googleapis.com/auth/gmail.readonly', email: 'second@example.test', encryptedRefreshToken: 'secret' });
+  f.campaign.accountId = 2;
+  await f.run();
+  assert.equal(f.calls.length, 0);
+  assert.ok(f.recipients.every(r => r.status === 'PENDING' && r.attempts === 0));
+});
+test('campaign without accountId keeps using the default account', async () => {
+  const f = fixture(2);
+  f.state.emailAccounts[0].id = 1; f.state.emailAccounts[0].isDefault = true;
+  delete f.campaign.accountId;
+  await f.run();
+  assert.equal(f.calls.length, 2);
+});

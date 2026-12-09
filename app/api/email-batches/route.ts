@@ -9,6 +9,7 @@ import { decryptToken, encodeRawEmail, refreshAccessToken } from "@/lib/gmail";
 
 import { loadSendAttachments } from "@/lib/attachment-service";
 import { AttachmentError } from "@/lib/attachments";
+import { pickSenderAccount } from "@/lib/sender-accounts";
 
 const SEND_SCOPE="https://www.googleapis.com/auth/gmail.send";
 const LIMIT=20;
@@ -23,14 +24,18 @@ export async function POST(request:NextRequest){
  finally { await releaseSendLease(ownerId(),lease.token).catch(()=>{}); }
 }
 async function sendLegacyBatch(request:NextRequest,deadline:number){
- const db=getDb(),owner=ownerId(),input=await request.json() as {companyIds?:number[];templateId?:number;confirmed?:boolean};
+ const db=getDb(),owner=ownerId(),input=await request.json() as {companyIds?:number[];templateId?:number;accountId?:number;confirmed?:boolean};
  const ids=[...new Set((input.companyIds||[]).map(Number).filter(Number.isInteger))];
  if(!input.confirmed)return NextResponse.json({error:"Confirme explicitamente o envio em lote."},{status:400});
  if(!ids.length)return NextResponse.json({error:"Selecione pelo menos uma empresa."},{status:400});
  if(ids.length>LIMIT)return NextResponse.json({error:`Selecione no máximo ${LIMIT} empresas por lote.`},{status:400});
  const [settings]=await db.select().from(crmSettings).where(eq(crmSettings.ownerId,owner)).limit(1);const {start:startToday,next:nextDay}=sendingDayWindow(settings?.timezone);const [today]=await db.select({total:sql<number>`count(*)`}).from(emailMessages).where(dailyCampaignUsage(owner,startToday,nextDay));const remaining=(settings?.dailySendLimit||100)-Number(today?.total||0);if(remaining<=0||ids.length>remaining)return NextResponse.json({error:`O lote ultrapassa seu limite diário. Restam ${Math.max(0,remaining)} envio(s) hoje.`},{status:429});
- const [account]=await db.select().from(emailAccounts).where(and(eq(emailAccounts.ownerId,owner),eq(emailAccounts.provider,"GMAIL"))).limit(1);
+ const ownerAccounts=await db.select().from(emailAccounts).where(and(eq(emailAccounts.ownerId,owner),eq(emailAccounts.provider,"GMAIL")));
+ const requestedAccountId=input.accountId==null?null:Number(input.accountId);
+ if(requestedAccountId!==null&&!ownerAccounts.some(candidate=>candidate.id===requestedAccountId))return NextResponse.json({error:"Conta remetente não encontrada."},{status:404});
+ const account=pickSenderAccount(ownerAccounts,requestedAccountId);
  if(!account||!account.scopes.split(/\s+/).includes(SEND_SCOPE))return NextResponse.json({error:"Conecte o Gmail com permissão de envio antes de continuar."},{status:409});
+ const senderAddress=account.email.trim().toLowerCase();
  if(settings?.senderName)account.email=`${settings.senderName.replace(/[\r\n<>]/g," ").trim()} <${account.email}>`;
  const [template]=await db.select().from(emailTemplates).where(and(eq(emailTemplates.id,Number(input.templateId)),eq(emailTemplates.ownerId,owner))).limit(1);
  if(!template)return NextResponse.json({error:"Selecione um template válido."},{status:400});
@@ -49,7 +54,7 @@ async function sendLegacyBatch(request:NextRequest,deadline:number){
   const subject=personalize(template.subject,data),messageBody=personalize(template.body,data),body=settings?.signature?`${messageBody}\n\n${settings.signature}`:messageBody;
     const [duplicate]=await db.select({id:emailMessages.id}).from(emailMessages).where(and(eq(emailMessages.ownerId,owner),eq(emailMessages.recipient,recipient),eq(emailMessages.subject,subject),gte(emailMessages.createdAt,sql`${Date.now()-24*60*60_000}`))).limit(1);
   if(duplicate){results.push({companyId:company.id,company:company.name,recipient,status:"SKIPPED",error:"E-mail igual enviado nas últimas 24 horas."});continue;}
-  const now=new Date(); const [message]=await db.insert(emailMessages).values({ownerId:owner,companyId:company.id,contactId:primary?.id||null,templateId:template.id,recipient,subject,body,attachments:attachmentMetadata,status:"QUEUED",kind:"BATCH",createdAt:now}).returning();
+  const now=new Date(); const [message]=await db.insert(emailMessages).values({ownerId:owner,companyId:company.id,contactId:primary?.id||null,templateId:template.id,recipient,subject,body,attachments:attachmentMetadata,emailAccountId:account.id,senderAddress,status:"QUEUED",kind:"BATCH",createdAt:now}).returning();
   let sendStarted=false;
   try{
    const raw=encodeRawEmail({from:account.email,to:recipient,subject,body,attachments});

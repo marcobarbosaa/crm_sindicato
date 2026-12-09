@@ -78,6 +78,12 @@ O mesmo Worker executa a limpeza a cada cinco minutos. `worker.ts` preserva o HT
 
 Consulte [configuração, teste local e monitoramento](docs/email-attachments.md#cron-trigger-nativo-da-cloudflare). O endpoint POST protegido continua disponível para execução manual.
 
+## Várias contas remetentes
+
+Quem acessa o CRM (`SMART_SEND_OWNER_MAP`) é independente de quem envia: cada CRM pode ter várias contas Gmail remetentes (padrão: até 5; `MAX_SENDER_ACCOUNTS` altera o limite). Em Configurações é possível adicionar, reconectar, definir a padrão e remover contas. Campanhas, envio individual e Envios Inteligentes mostram "Enviar de" quando há mais de uma conta; a conta escolhida fica gravada na campanha ou lote e não muda depois. Uma conta usada por campanha ou lote pronto, em andamento ou pausado não pode ser removida.
+
+Antes do deploy, aplique `supabase/migrations/20261209000000_sender_accounts.sql` (preenche `email_campaigns.account_id` antes de o novo runner subir). Não é preciso reconectar. A cota diária, o nome do remetente e a assinatura continuam únicos por CRM.
+
 ## Devoluções do Gmail após campanhas
 
 O monitor de campanhas inclui **Resultado de entrega**, filtros e exportação CSV. Envios aceitos continuam `SENT`; uma devolução posterior tem resultado separado. “Sem falha conhecida” não comprova entrega.

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Plus, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ConfirmationStep } from '@/components/smart-sends/confirmation-step';
+import { defaultSenderId } from '@/components/sender-select';
 import { MonitorStep } from '@/components/smart-sends/monitor-step';
 import { batchLabels, type SendDetail as Detail, type SendTemplate as Template } from '@/components/smart-sends/send-view-state';
 import { BatchManager } from '@/components/smart-sends/batch-manager';
@@ -17,7 +18,7 @@ import { smartJson as api, identifyFile, importSnapshot, processImportQueue, res
 import { toast } from 'sonner';
 export function SmartSendsPage() {
   const [data, setData] = useState<Detail | null>(null), [templates, setTemplates] = useState<Template[]>([]);
-  const [templateId, setTemplateId] = useState(''), [includeCommon, setIncludeCommon] = useState(false), [confirmed, setConfirmed] = useState(false);
+  const [templateId, setTemplateId] = useState(''), [includeCommon, setIncludeCommon] = useState(false), [accountId, setAccountId] = useState<number | null>(null), [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [loading, setLoading] = useState(true), [uploads, setUploads] = useState<ImportEntry[]>([]);
   const [activeStep, setActiveStep] = useState<SmartStep>('import');
   const operationGuard = useRef(false);
@@ -111,7 +112,8 @@ export function SmartSendsPage() {
     catch (error) { setReviewNeedsSync(true); throw error; }
   });
   const prepare = () => run(async () => {
-    try { setData(await api<Detail>(`/${data!.batch.id}/prepare`, { templateId: Number(templateId), includeCommon })); setMessageDirty(false); toast.success('Prévia salva. Confira os destinatários antes de autorizar.'); }
+    const sender = accountId ?? defaultSenderId(data!.accounts || []);
+    try { setData(await api<Detail>(`/${data!.batch.id}/prepare`, { templateId: Number(templateId), includeCommon, ...(sender ? { accountId: sender } : {}) })); setMessageDirty(false); toast.success('Prévia salva. Confira os destinatários antes de autorizar.'); }
     catch (error) { setReviewNeedsSync(true); throw error; }
   });
   const resolve = (id: string) => run(async () => {
@@ -135,7 +137,7 @@ export function SmartSendsPage() {
       <ReviewStep key={data.batch.id} items={data.items} batchId={data.batch.id} busy={busy} readOnly={!editing} needsSync={reviewNeedsSync} summary={data.reviewSummary} onReview={review} />
       {editing && <footer className="smart-import-footer"><p>{data.summary.eligible} documentos elegíveis. A próxima etapa prepara a mensagem; nenhum e-mail é enviado aqui.</p><Button disabled={busy || reviewNeedsSync || !data.summary.eligible} onClick={() => navigate('confirmation')}>Continuar para confirmação</Button></footer>}
     </section>}
-    {data && activeStep === 'confirmation' && <ConfirmationStep key={data.batch.id} data={data} templates={templates} templateId={templateId} includeCommon={includeCommon} ready={!!ready} confirmed={confirmed} busy={busy} needsSync={reviewNeedsSync}
+    {data && activeStep === 'confirmation' && <ConfirmationStep key={data.batch.id} data={data} templates={templates} templateId={templateId} includeCommon={includeCommon} accountId={accountId} onAccount={setAccountId} ready={!!ready} confirmed={confirmed} busy={busy} needsSync={reviewNeedsSync}
       onTemplate={value => { setTemplateId(value); setIncludeCommon(false); setMessageDirty(true); setConfirmed(false); }} onCommon={value => { setIncludeCommon(value); setMessageDirty(true); setConfirmed(false); }}
       onPrepare={() => void prepare()} onConfirm={setConfirmed} onStart={() => void control('start')} onBack={() => navigate('review')} onRefresh={() => void run(async () => { await refresh(data.batch.id); })} />}
     {data && activeStep === 'monitor' && <MonitorStep key={data.batch.id} data={data} busy={busy} needsSync={reviewNeedsSync} onRefresh={() => void run(async () => { await refresh(data.batch.id); })} onControl={action => void control(action)} onResolve={id => void resolve(id)} />}

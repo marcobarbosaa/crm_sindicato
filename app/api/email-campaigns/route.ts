@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 
 import { getDb } from "@/db";
-import { emailCampaigns, emailTemplates } from "@/db/schema";
+import { emailAccounts, emailCampaigns, emailTemplates } from "@/db/schema";
+import { pickSenderAccount } from "@/lib/sender-accounts";
 import { normalizeCnae } from "@/lib/cnae";
 
 const ownerId = () => "local-preview-user";
@@ -20,6 +21,7 @@ type Audience = {
 type CreateCampaignInput = {
   name?: string;
   templateId?: number;
+  accountId?: number;
   audience?: Audience;
   batchSize?: number;
   intervalMinutes?: number;
@@ -54,6 +56,10 @@ export async function POST(request: NextRequest) {
     .limit(1);
   if (!template) return NextResponse.json({ error: "Template não encontrado." }, { status: 404 });
 
+  const ownerAccounts = await db.select({ id: emailAccounts.id, isDefault: emailAccounts.isDefault }).from(emailAccounts).where(and(eq(emailAccounts.ownerId, owner), eq(emailAccounts.provider, "GMAIL")));
+  const requestedAccountId = input.accountId == null ? null : Number(input.accountId);
+  if (requestedAccountId !== null && !ownerAccounts.some(account => account.id === requestedAccountId)) return NextResponse.json({ error: "Conta remetente não encontrada." }, { status: 404 });
+  const sender = pickSenderAccount(ownerAccounts, requestedAccountId);
   const batchSize = Number.isInteger(input.batchSize) ? Math.min(100, Math.max(1, Number(input.batchSize))) : 25;
   const intervalMinutes = Number.isInteger(input.intervalMinutes) ? Math.max(1, Number(input.intervalMinutes)) : 10;
   const cnaeRaw = input.audience?.cnae?.trim() || "";
@@ -72,6 +78,7 @@ export async function POST(request: NextRequest) {
     ownerId: owner,
     name,
     templateId,
+    accountId: sender?.id ?? null,
     status: "DRAFT",
     audience,
     batchSize,

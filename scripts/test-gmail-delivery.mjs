@@ -212,3 +212,9 @@ test('original message attachment headers and encoded DSN are parsed, embedded H
   assert.equal(parser.parseDeliveryStatus(encoded).notices[0].category,'ADDRESS_NOT_FOUND');
 });
 test('malformed successful Gmail response cannot count as absence of bounces',async()=>{const f=fixture({malformedList:true});await f.run();assert.equal(f.state.emailCampaignRecipients[0].deliveryStatus,'PENDING');assert.equal(f.state.gmailDeliverySyncState[0].lastError,'GMAIL_INVALID_RESPONSE');});
+test('delivery check uses the campaign account, never another account of the owner',async()=>{
+  const f=fixture(),first=f.state.emailAccounts[0];first.isDefault=true;
+  f.state.emailAccounts.push({...first,id:2,email:'second@example.test',isDefault:false,scopes:'https://www.googleapis.com/auth/gmail.send'});
+  f.state.emailCampaigns[0].accountId=2;await f.run();
+  assert.equal(f.requests.length,0);assert.equal(f.state.gmailDeliverySyncState[0].emailAccountId,2);assert.equal(f.state.gmailDeliverySyncState[0].lastError,'GMAIL_READ_SCOPE_MISSING');
+});
