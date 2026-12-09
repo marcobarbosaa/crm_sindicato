@@ -3,6 +3,7 @@ import { and, eq, gt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { activityLogs, emailAccounts, oauthStates } from "@/db/schema";
 import { GMAIL_READ_SCOPE, GmailOAuthError, encryptNewRefreshToken, googleClientId, googleClientSecret, googleRedirectUri } from "@/lib/gmail";
+import { decideConnect, maxSenderAccounts } from "@/lib/sender-accounts";
 
 const GMAIL_SEND_SCOPE="https://www.googleapis.com/auth/gmail.send";
 
@@ -22,7 +23,10 @@ export async function GET(request:NextRequest) {
     const grantedScopes=token.scope||tokenInfo.scope||"";
     if(![GMAIL_SEND_SCOPE,GMAIL_READ_SCOPE].every(scope=>new Set(grantedScopes.split(/\s+/).filter(Boolean)).has(scope)))return NextResponse.redirect(new URL("/?gmail=missing-scope",url.origin));
     const userResponse=await fetch("https://openidconnect.googleapis.com/v1/userinfo",{redirect:"manual",signal:AbortSignal.timeout(30_000),headers:{authorization:`Bearer ${token.access_token}`}}); const user=await userResponse.json() as {email?:string}; if(!userResponse.ok||!user.email)throw new Error("Não foi possível identificar a conta Google.");
-    const [existing]=await db.select().from(emailAccounts).where(and(eq(emailAccounts.ownerId,saved.ownerId),eq(emailAccounts.provider,"GMAIL"))).limit(1); const now=new Date();
+    const accounts=await db.select().from(emailAccounts).where(and(eq(emailAccounts.ownerId,saved.ownerId),eq(emailAccounts.provider,"GMAIL")));
+    const decision=decideConnect(accounts,user.email,maxSenderAccounts({MAX_SENDER_ACCOUNTS:process.env.MAX_SENDER_ACCOUNTS}));
+    if(decision.action==="limit")return NextResponse.redirect(new URL("/?gmail=limit",url.origin));
+    const existing=decision.action==="update"?accounts.find(account=>account.id===decision.id):undefined; const now=new Date();
     let encrypted:string;
     try { encrypted=await encryptNewRefreshToken(token.refresh_token); }
     catch(error) {
@@ -30,7 +34,7 @@ export async function GET(request:NextRequest) {
       throw error;
     }
     if(existing)await db.update(emailAccounts).set({email:user.email,encryptedRefreshToken:encrypted,scopes:grantedScopes,needsReconnect:false,updatedAt:now}).where(eq(emailAccounts.id,existing.id));
-    else await db.insert(emailAccounts).values({ownerId:saved.ownerId,provider:"GMAIL",email:user.email,encryptedRefreshToken:encrypted,scopes:grantedScopes,needsReconnect:false,connectedAt:now,updatedAt:now});
+    else await db.insert(emailAccounts).values({ownerId:saved.ownerId,provider:"GMAIL",email:user.email,encryptedRefreshToken:encrypted,scopes:grantedScopes,needsReconnect:false,isDefault:decision.action==="insert"&&decision.isDefault,connectedAt:now,updatedAt:now});
     await db.insert(activityLogs).values({ownerId:saved.ownerId,companyId:null,type:"GMAIL_CONNECTED",description:`Conta ${user.email} conectada`,createdAt:now});
     console.info(JSON.stringify({event:"gmail.oauth.callback",outcome:"succeeded",refreshTokenSource:"new"}));
     return NextResponse.redirect(new URL("/?gmail=connected",url.origin));
