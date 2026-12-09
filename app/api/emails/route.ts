@@ -10,7 +10,7 @@ import { decryptToken, encodeRawEmail, refreshAccessToken, GmailOAuthError } fro
 
 import { loadSendAttachments } from "@/lib/attachment-service";
 import { AttachmentError } from "@/lib/attachments";
-import { pickSenderAccount } from "@/lib/sender-accounts";
+import { hasSenderAccount, pickSenderAccount } from "@/lib/sender-accounts";
 
 type SendInput={accountId?:number;companyId?:number;contactId?:number;templateId?:number;recipient?:string;subject?:string;body?:string;confirmRepeat?:boolean;attachmentIds?:string[]};
 const GMAIL_SEND_SCOPE="https://www.googleapis.com/auth/gmail.send";
@@ -63,7 +63,7 @@ async function sendIndividual(request:NextRequest,leaseExpiresAt:Date){
  if(subject.length>200||body.length>20000)return respond({error:"O assunto ou a mensagem ultrapassou o limite permitido."},{status:400});
  const [settings]=await db.select().from(crmSettings).where(eq(crmSettings.ownerId,owner)).limit(1);const {start:startToday,next:nextDay}=sendingDayWindow(settings?.timezone);const [today]=await db.select({total:sql<number>`count(*)`}).from(emailMessages).where(dailyCampaignUsage(owner,startToday,nextDay));if(Number(today?.total||0)>=(settings?.dailySendLimit||100))return respond({error:"Seu limite diário de envios foi atingido. Ajuste-o em Configurações ou aguarde o próximo dia."},{status:429});if(settings?.signature)body=`${body}\n\n${settings.signature}`;
  const ownerAccounts=await db.select().from(emailAccounts).where(and(eq(emailAccounts.ownerId,owner),eq(emailAccounts.provider,"GMAIL")));
- if(input.accountId&&!ownerAccounts.some(candidate=>candidate.id===input.accountId))return respond({error:"Conta remetente não encontrada."},{status:404});
+ if(input.accountId&&!hasSenderAccount(ownerAccounts,input.accountId))return respond({error:"Conta remetente não encontrada."},{status:404});
  const account=pickSenderAccount(ownerAccounts,input.accountId); if(!account)throw new SendFailure("OAUTH_REAUTH_REQUIRED","GMAIL_ACCOUNT_MISSING",409);
  const senderAddress=account.email.trim().toLowerCase();accountSnapshot=account;
  if(!account.scopes.split(/\s+/).includes(GMAIL_SEND_SCOPE))throw new SendFailure("OAUTH_REAUTH_REQUIRED","GMAIL_SCOPE_MISSING",409);

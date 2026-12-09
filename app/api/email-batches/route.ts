@@ -9,7 +9,7 @@ import { decryptToken, encodeRawEmail, refreshAccessToken } from "@/lib/gmail";
 
 import { loadSendAttachments } from "@/lib/attachment-service";
 import { AttachmentError } from "@/lib/attachments";
-import { pickSenderAccount } from "@/lib/sender-accounts";
+import { hasSenderAccount, pickSenderAccount } from "@/lib/sender-accounts";
 
 const SEND_SCOPE="https://www.googleapis.com/auth/gmail.send";
 const LIMIT=20;
@@ -32,7 +32,7 @@ async function sendLegacyBatch(request:NextRequest,deadline:number){
  const [settings]=await db.select().from(crmSettings).where(eq(crmSettings.ownerId,owner)).limit(1);const {start:startToday,next:nextDay}=sendingDayWindow(settings?.timezone);const [today]=await db.select({total:sql<number>`count(*)`}).from(emailMessages).where(dailyCampaignUsage(owner,startToday,nextDay));const remaining=(settings?.dailySendLimit||100)-Number(today?.total||0);if(remaining<=0||ids.length>remaining)return NextResponse.json({error:`O lote ultrapassa seu limite diário. Restam ${Math.max(0,remaining)} envio(s) hoje.`},{status:429});
  const ownerAccounts=await db.select().from(emailAccounts).where(and(eq(emailAccounts.ownerId,owner),eq(emailAccounts.provider,"GMAIL")));
  const requestedAccountId=input.accountId==null?null:Number(input.accountId);
- if(requestedAccountId!==null&&!ownerAccounts.some(candidate=>candidate.id===requestedAccountId))return NextResponse.json({error:"Conta remetente não encontrada."},{status:404});
+ if(requestedAccountId!==null&&!hasSenderAccount(ownerAccounts,requestedAccountId))return NextResponse.json({error:"Conta remetente não encontrada."},{status:404});
  const account=pickSenderAccount(ownerAccounts,requestedAccountId);
  if(!account||!account.scopes.split(/\s+/).includes(SEND_SCOPE))return NextResponse.json({error:"Conecte o Gmail com permissão de envio antes de continuar."},{status:409});
  const senderAddress=account.email.trim().toLowerCase();

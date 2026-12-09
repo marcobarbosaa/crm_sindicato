@@ -42,7 +42,7 @@ export async function DELETE(request:NextRequest) {
   if(!Number.isSafeInteger(id)||id<=0)return NextResponse.json({error:"Informe a conta a desconectar."},{status:400});
   const result=await getDb().transaction(async tx=>{
     const rows=await tx.select({id:emailAccounts.id,email:emailAccounts.email,isDefault:emailAccounts.isDefault}).from(emailAccounts).where(and(eq(emailAccounts.ownerId,owner),eq(emailAccounts.provider,"GMAIL"))).for("update");
-    const target=rows.find(row=>row.id===id);
+    const target=rows.find(row=>Number(row.id)===id);
     if(!target)return {status:404 as const};
     const [campaign]=await tx.select({id:emailCampaigns.id}).from(emailCampaigns).where(and(eq(emailCampaigns.ownerId,owner),eq(emailCampaigns.accountId,id),inArray(emailCampaigns.status,ACTIVE))).limit(1);
     const [batch]=await tx.select({id:documentSendBatches.id}).from(documentSendBatches).where(and(eq(documentSendBatches.ownerId,owner),eq(documentSendBatches.accountId,id),inArray(documentSendBatches.status,ACTIVE))).limit(1);
