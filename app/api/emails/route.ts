@@ -10,8 +10,9 @@ import { decryptToken, encodeRawEmail, refreshAccessToken, GmailOAuthError } fro
 
 import { loadSendAttachments } from "@/lib/attachment-service";
 import { AttachmentError } from "@/lib/attachments";
+import { pickSenderAccount } from "@/lib/sender-accounts";
 
-type SendInput={companyId?:number;contactId?:number;templateId?:number;recipient?:string;subject?:string;body?:string;confirmRepeat?:boolean;attachmentIds?:string[]};
+type SendInput={accountId?:number;companyId?:number;contactId?:number;templateId?:number;recipient?:string;subject?:string;body?:string;confirmRepeat?:boolean;attachmentIds?:string[]};
 const GMAIL_SEND_SCOPE="https://www.googleapis.com/auth/gmail.send";
 const ownerId=()=>"local-preview-user";
 
@@ -50,7 +51,7 @@ async function sendIndividual(request:NextRequest,leaseExpiresAt:Date){
  let input:SendInput;
  try { input=await request.json(); } catch { throw new SendFailure("VALIDATION_FAILURE","INVALID_JSON",400); }
  if(!input||typeof input!=="object"||Array.isArray(input)||[input.recipient,input.subject,input.body].some(v=>v!==undefined&&typeof v!=="string"))throw new SendFailure("VALIDATION_FAILURE","INVALID_INPUT",400);
- for(const key of ["companyId","contactId","templateId"] as const){
+ for(const key of ["accountId","companyId","contactId","templateId"] as const){
    const value:unknown=input[key];
    if(value===undefined||value===null){input[key]=undefined;continue;}
    if((typeof value!=="number"&&!(typeof value==="string"&&/^[0-9]+$/.test(value)))||!Number.isSafeInteger(Number(value))||Number(value)<=0)throw new SendFailure("VALIDATION_FAILURE","INVALID_INPUT",400);
@@ -61,8 +62,10 @@ async function sendIndividual(request:NextRequest,leaseExpiresAt:Date){
  if(!subject)return respond({error:"Informe o assunto do e-mail."},{status:400}); if(!body)return respond({error:"Escreva o conteúdo do e-mail."},{status:400});
  if(subject.length>200||body.length>20000)return respond({error:"O assunto ou a mensagem ultrapassou o limite permitido."},{status:400});
  const [settings]=await db.select().from(crmSettings).where(eq(crmSettings.ownerId,owner)).limit(1);const {start:startToday,next:nextDay}=sendingDayWindow(settings?.timezone);const [today]=await db.select({total:sql<number>`count(*)`}).from(emailMessages).where(dailyCampaignUsage(owner,startToday,nextDay));if(Number(today?.total||0)>=(settings?.dailySendLimit||100))return respond({error:"Seu limite diário de envios foi atingido. Ajuste-o em Configurações ou aguarde o próximo dia."},{status:429});if(settings?.signature)body=`${body}\n\n${settings.signature}`;
- const [account]=await db.select().from(emailAccounts).where(and(eq(emailAccounts.ownerId,owner),eq(emailAccounts.provider,"GMAIL"))).limit(1); if(!account)throw new SendFailure("OAUTH_REAUTH_REQUIRED","GMAIL_ACCOUNT_MISSING",409);
- accountSnapshot=account;
+ const ownerAccounts=await db.select().from(emailAccounts).where(and(eq(emailAccounts.ownerId,owner),eq(emailAccounts.provider,"GMAIL")));
+ if(input.accountId&&!ownerAccounts.some(candidate=>candidate.id===input.accountId))return respond({error:"Conta remetente não encontrada."},{status:404});
+ const account=pickSenderAccount(ownerAccounts,input.accountId); if(!account)throw new SendFailure("OAUTH_REAUTH_REQUIRED","GMAIL_ACCOUNT_MISSING",409);
+ const senderAddress=account.email.trim().toLowerCase();accountSnapshot=account;
  if(!account.scopes.split(/\s+/).includes(GMAIL_SEND_SCOPE))throw new SendFailure("OAUTH_REAUTH_REQUIRED","GMAIL_SCOPE_MISSING",409);
  if(settings?.senderName)account.email=`${settings.senderName.replace(/[\r\n<>]/g," ").trim()} <${account.email}>`;
  if(input.companyId){const [company]=await db.select({id:companies.id}).from(companies).where(and(eq(companies.id,Number(input.companyId)),eq(companies.ownerId,owner))).limit(1);if(!company)return respond({error:"Empresa não encontrada."},{status:404});}
@@ -73,7 +76,7 @@ async function sendIndividual(request:NextRequest,leaseExpiresAt:Date){
  logSend(requestId,stage,"succeeded");
  const attachmentMetadata=attachments.map(({id,name,mimeType,size})=>({id,name,mimeType,size}));
  enter("persist-queued");
- const now=new Date(); const [message]=await db.insert(emailMessages).values({ownerId:owner,companyId:input.companyId||null,contactId:input.contactId||null,templateId:input.templateId||null,recipient,subject,body,attachments:attachmentMetadata,status:"QUEUED",kind:"INDIVIDUAL",createdAt:now}).returning();
+ const now=new Date(); const [message]=await db.insert(emailMessages).values({ownerId:owner,companyId:input.companyId||null,contactId:input.contactId||null,templateId:input.templateId||null,recipient,subject,body,attachments:attachmentMetadata,emailAccountId:account.id,senderAddress,status:"QUEUED",kind:"INDIVIDUAL",createdAt:now}).returning();
  messageId=message.id;
  enter("oauth-refresh");
  if(account.needsReconnect)throw new GmailOAuthError(0,"invalid_grant");
