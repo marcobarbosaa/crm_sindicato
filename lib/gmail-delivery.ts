@@ -129,7 +129,9 @@ async function checkCampaign(campaign: Campaign) {
           if (await recordDeliveryEvent(owner, campaign.id, match.recipient.id, match.message.id, notice, bounce)) events++;
         }
       } catch (error) {
-        if (error instanceof DeliverySyncError && ["MESSAGE_TOO_LARGE", "GMAIL_NOT_FOUND"].includes(error.code)) incomplete = true;
+        // Falha restrita a esta mensagem: pula e marca a análise como parcial, para não travar as seguintes.
+        // Com o prazo esgotado, a falha é da execução e a mensagem é relida na próxima.
+        if (error instanceof DeliverySyncError && Date.now() < deadline && ["MESSAGE_TOO_LARGE", "GMAIL_NOT_FOUND", "GMAIL_INVALID_RESPONSE"].includes(error.code)) incomplete = true;
         else throw error;
       }
     }

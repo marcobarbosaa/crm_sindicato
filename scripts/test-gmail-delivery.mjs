@@ -93,6 +93,7 @@ function fixture(options = {}) {
       assert.equal(u.searchParams.get('maxResults'),'1'); assert.match(u.searchParams.get('q'),/after:\d+ before:\d+/);
       return Response.json(options.noBounce?{}:{messages:[{id:'bounce1'}],...(options.nextPage?{nextPageToken:'page2'}:{})});
     }
+    if(options.malformedMessage)return new Response(options.malformedMessage);
     return Response.json({id:'bounce1',threadId:'thread1',internalDate:String(NOW-10000),raw:Buffer.from(options.raw??dsn(options.status,options.diagnostic)).toString('base64url')});
   };
   function load(path){
@@ -213,6 +214,11 @@ test('original message attachment headers and encoded DSN are parsed, embedded H
   assert.equal(parser.parseDeliveryStatus(encoded).notices[0].category,'ADDRESS_NOT_FOUND');
 });
 test('malformed successful Gmail response cannot count as absence of bounces',async()=>{const f=fixture({malformedList:true});await f.run();assert.equal(f.state.emailCampaignRecipients[0].deliveryStatus,'PENDING');assert.equal(f.state.gmailDeliverySyncState[0].lastError,'GMAIL_INVALID_RESPONSE');});
+for(const [name,body] of [['unexpected shape','{"id":"bounce1"}'],['broken JSON','{"id":']])test('invalid message response ('+name+') is skipped as partial analysis and the scan advances',async()=>{
+  const f=fixture({malformedMessage:body,nextPage:true});assert.equal((await f.run()).outcome,'partial');
+  const sync=f.state.gmailDeliverySyncState[0];assert.equal(sync.pageToken,'page2');assert.equal(sync.incomplete,true);assert.equal(sync.lastError,'PARTIAL_ANALYSIS');
+  assert.equal(f.state.emailCampaignRecipients[0].deliveryStatus,'PENDING');
+});
 test('delivery check uses the campaign account, never another account of the owner',async()=>{
   const f=fixture(),first=f.state.emailAccounts[0];first.isDefault=true;
   f.state.emailAccounts.push({...first,id:2,email:'second@example.test',isDefault:false,scopes:'https://www.googleapis.com/auth/gmail.send'});
