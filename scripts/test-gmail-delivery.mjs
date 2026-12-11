@@ -88,6 +88,7 @@ function fixture(options = {}) {
     if(options.gmailStatus)return Response.json({error:'private response'},{status:options.gmailStatus});
     const u=new URL(url);
     if(u.pathname.endsWith('/messages')){
+      if(options.listBody!==undefined)return new Response(options.listBody);
       if(options.malformedList)return Response.json('not-a-message-list');
       if(u.searchParams.get('q').includes('rfc822msgid'))return Response.json({messages:[{id:'sent1'}]});
       assert.equal(u.searchParams.get('maxResults'),'1'); assert.match(u.searchParams.get('q'),/after:\d+ before:\d+/);
@@ -213,7 +214,14 @@ test('original message attachment headers and encoded DSN are parsed, embedded H
   const encoded='Content-Type: multipart/report; boundary="b"\r\n\r\n--b\r\nContent-Type: message/delivery-status\r\nContent-Transfer-Encoding: base64\r\n\r\n'+Buffer.from(body).toString('base64')+'\r\n--b--';
   assert.equal(parser.parseDeliveryStatus(encoded).notices[0].category,'ADDRESS_NOT_FOUND');
 });
-test('malformed successful Gmail response cannot count as absence of bounces',async()=>{const f=fixture({malformedList:true});await f.run();assert.equal(f.state.emailCampaignRecipients[0].deliveryStatus,'PENDING');assert.equal(f.state.gmailDeliverySyncState[0].lastError,'GMAIL_INVALID_RESPONSE');});
+test('malformed successful Gmail response cannot count as absence of bounces',async()=>{const f=fixture({malformedList:true});await f.run();assert.equal(f.state.emailCampaignRecipients[0].deliveryStatus,'PENDING');assert.equal(f.state.gmailDeliverySyncState[0].lastError,'GMAIL_INVALID_RESPONSE:LIST_SHAPE');});
+for(const [body,detail] of [['','LIST_EMPTY_BODY'],['{','LIST_BAD_JSON'],['{"messages":[{"id":"a"},{"id":"b"}]}','LIST_IDS']])test('invalid message list records the reason '+detail,async()=>{
+  const f=fixture({listBody:body});await f.run();assert.equal(f.state.emailCampaignRecipients[0].deliveryStatus,'PENDING');assert.equal(f.state.gmailDeliverySyncState[0].lastError,'GMAIL_INVALID_RESPONSE:'+detail);
+});
+test('message list asks for a field that is present even when the page is empty',async()=>{
+  const f=fixture({noBounce:true});await f.run();
+  const list=f.requests.find(r=>new URL(r.url).pathname.endsWith('/messages'));assert.match(new URL(list.url).searchParams.get('fields'),/resultSizeEstimate/);
+});
 for(const [name,body] of [['unexpected shape','{"id":"bounce1"}'],['broken JSON','{"id":']])test('invalid message response ('+name+') is skipped as partial analysis and the scan advances',async()=>{
   const f=fixture({malformedMessage:body,nextPage:true});assert.equal((await f.run()).outcome,'partial');
   const sync=f.state.gmailDeliverySyncState[0];assert.equal(sync.pageToken,'page2');assert.equal(sync.incomplete,true);assert.equal(sync.lastError,'PARTIAL_ANALYSIS');

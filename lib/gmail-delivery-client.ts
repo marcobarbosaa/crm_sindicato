@@ -2,11 +2,12 @@ import { GmailOAuthError } from "./gmail";
 import { MAX_MIME_BYTES } from "./delivery-parser";
 
 export class DeliverySyncError extends Error {
-  constructor(readonly code: string) { super(code); this.name = "DeliverySyncError"; }
+  // detail identifica onde a resposta foi rejeitada; nunca carrega conteúdo da caixa postal.
+  constructor(readonly code: string, readonly detail?: string) { super(code); this.name = "DeliverySyncError"; }
 }
 async function boundedJson(response: Response, limit: number): Promise<unknown> {
   const reader = response.body?.getReader();
-  if (!reader) throw new DeliverySyncError("GMAIL_INVALID_RESPONSE");
+  if (!reader) throw new DeliverySyncError("GMAIL_INVALID_RESPONSE", "NO_BODY");
   const chunks: Uint8Array[] = []; let size = 0;
   try {
     while (true) {
@@ -15,7 +16,9 @@ async function boundedJson(response: Response, limit: number): Promise<unknown> 
       if (size > limit) throw new DeliverySyncError("MESSAGE_TOO_LARGE");
       chunks.push(value);
     }
-    return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+    if (!size) throw new DeliverySyncError("GMAIL_INVALID_RESPONSE", "EMPTY_BODY");
+    try { return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown; }
+    catch { throw new DeliverySyncError("GMAIL_INVALID_RESPONSE", "BAD_JSON"); }
   } finally { await reader.cancel().catch(() => {}); }
 }
 // Read-only Google requests. Retry is delegated to the next cron, never a loop.
@@ -34,16 +37,19 @@ export async function gmailDeliveryGet(accessToken: string, path: string, params
     throw new DeliverySyncError(response.status >= 500 ? "GMAIL_UNAVAILABLE" : "GMAIL_READ_FAILED");
   }
   try { return await boundedJson(response, limit); }
-  catch (error) { if (error instanceof DeliverySyncError) throw error; throw new DeliverySyncError("GMAIL_INVALID_RESPONSE"); }
+  catch (error) { if (error instanceof DeliverySyncError) throw error; throw new DeliverySyncError("GMAIL_INVALID_RESPONSE", "BODY_READ"); }
 }
 export async function listDeliveryCandidates(token: string, after: number, before: number, pageToken?: string | null, deadline?: number) {
   const q = `after:${Math.floor(after / 1000)} before:${Math.ceil(before / 1000)} {from:mailer-daemon from:postmaster from:mail-daemon from:MicrosoftExchange from:"Mail Delivery Subsystem" subject:undelivered subject:undeliverable subject:"delivery status" subject:"returned mail" subject:"falha na entrega" subject:"não entregue" subject:"non remis" subject:unzustellbar subject:"no se pudo entregar"}`;
-  const params = new URLSearchParams({ q, maxResults: "1", includeSpamTrash: "true", fields: "messages(id),nextPageToken" });
+  const params = new URLSearchParams({ q, maxResults: "1", includeSpamTrash: "true", fields: "messages(id),nextPageToken,resultSizeEstimate" });
   if (pageToken) params.set("pageToken", pageToken);
-  const data = await gmailDeliveryGet(token, "messages", params, 16_384, deadline) as { messages?: { id?: unknown }[]; nextPageToken?: unknown };
-  if (!data || typeof data !== "object" || Array.isArray(data) || (data.messages !== undefined && !Array.isArray(data.messages)) || (data.nextPageToken !== undefined && (typeof data.nextPageToken !== "string" || data.nextPageToken.length > 2048))) throw new DeliverySyncError("GMAIL_INVALID_RESPONSE");
+  const data = await gmailDeliveryGet(token, "messages", params, 16_384, deadline).catch((error: unknown) => {
+    if (error instanceof DeliverySyncError && error.code === "GMAIL_INVALID_RESPONSE") throw new DeliverySyncError(error.code, `LIST_${error.detail}`);
+    throw error;
+  }) as { messages?: { id?: unknown }[]; nextPageToken?: unknown };
+  if (!data || typeof data !== "object" || Array.isArray(data) || (data.messages !== undefined && !Array.isArray(data.messages)) || (data.nextPageToken !== undefined && (typeof data.nextPageToken !== "string" || data.nextPageToken.length > 2048))) throw new DeliverySyncError("GMAIL_INVALID_RESPONSE", "LIST_SHAPE");
   const ids = (data.messages || []).map(message => message.id);
-  if (ids.length > 1 || ids.some(id => typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,200}$/.test(id))) throw new DeliverySyncError("GMAIL_INVALID_RESPONSE");
+  if (ids.length > 1 || ids.some(id => typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,200}$/.test(id))) throw new DeliverySyncError("GMAIL_INVALID_RESPONSE", "LIST_IDS");
   return { ids: ids as string[], nextPageToken: typeof data.nextPageToken === "string" ? data.nextPageToken : null };
 }
 export async function readDeliveryCandidate(token: string, id: string, deadline?: number) {
