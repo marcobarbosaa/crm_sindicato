@@ -171,7 +171,7 @@ async function checkCampaign(campaign: Campaign) {
       .where(and(eq(emailAccounts.id, account.id), eq(emailAccounts.ownerId, owner), eq(emailAccounts.encryptedRefreshToken, account.encryptedRefreshToken)));
     // 403 can also be administrative denial/quota. It never invalidates addresses
     // or disables the sending authorization. The read error is visible in reports.
-    await db.update(gmailDeliverySyncState).set({ lastError: code, updatedAt: new Date(),
+    await db.update(gmailDeliverySyncState).set({ lastError: error instanceof DeliverySyncError && error.detail ? `${code}:${error.detail}` : code, updatedAt: new Date(),
       // Expired/rejected page tokens restart the same fixed interval; committed
       // events remain deduplicated. A bad token cannot pin the scan forever.
       ...(code === "GMAIL_BAD_REQUEST" && state.pageToken ? { pageToken: null } : {}),
