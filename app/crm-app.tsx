@@ -299,7 +299,7 @@ export function CrmApp() {
             </button>
           ))}
         </nav>
-        {view !== "settings" && view !== "batch" && view !== "smart-sends" && <div className="crm-sidebar-create" hidden={view === "companies"}>
+        {view !== "settings" && view !== "batch" && view !== "smart-sends" && <div className="crm-sidebar-create" hidden={view === "companies" || view === "dashboard"}>
           <CompanyDialog
             open={dialogOpen}
             onOpenChange={setDialogOpen}

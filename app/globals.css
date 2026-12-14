@@ -601,3 +601,16 @@ body { background:#f6f7f9; color:#172033; font-family:Inter,ui-sans-serif,system
 @media(max-width:480px) { .companies-filters { padding: 16px; } .companies-search-row { flex-wrap: wrap; } .companies-search { flex-basis: 100%; } .companies-search-row > button { margin-left: auto; } .companies-main-filters, .companies-contact-filters { grid-template-columns: 1fr; } .companies-filter-footer { align-items: flex-start; flex-wrap: wrap; } .companies-page .companies-pagination { padding: 16px; } .companies-page .companies-pagination > div { gap: 8px; } }
 .companies-page [data-slot="table-row"] { border-color: #e8edf3; }
 .companies-page button[data-variant="outline"] { border-color: #dce3ee; box-shadow: none; }
+/* Envio em lote: abas e histórico com uma linha por campanha. */
+.batch-tabs { gap: 16px; }
+.batch-tabs [data-slot="tabs-list"] { border-bottom: 1px solid #e2e7ef; width: 100%; justify-content: flex-start; gap: 20px; }
+.batch-tabs [data-slot="tabs-trigger"] { flex: none; font-size: 14px; }
+.batch-tabs .campaign-history { margin: 0; }
+.batch-tabs .campaign-history-list { gap: 0; }
+.batch-tabs .campaign-history-list article { grid-template-columns: minmax(0,1fr) 340px 120px; border: 0; border-top: 1px solid #edf0f5; border-radius: 0; padding: 9px 2px; }
+.batch-tabs .campaign-history-list article:has(> button:nth-of-type(2)) { grid-template-columns: minmax(0,1fr) 340px auto auto; }
+.batch-tabs .campaign-history-main { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+.batch-tabs .campaign-history-main strong { font-size: 13px; }
+.batch-tabs .campaign-history-main small, .batch-tabs .campaign-history-stats { font-size: 11px; }
+.batch-tabs .campaign-status { font-size: 10px; }
+@media (max-width: 900px) { .batch-tabs .campaign-history-list article, .batch-tabs .campaign-history-list article:has(> button:nth-of-type(2)) { grid-template-columns: minmax(0,1fr) auto; } .batch-tabs .campaign-history-stats { grid-column: 1 / -1; flex-wrap: wrap; } }

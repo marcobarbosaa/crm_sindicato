@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Ban, CheckCircle2, Clock3, MailCheck, RefreshCw, Users } from "lucide-react";
+import { Ban, Clock3, MailCheck, RefreshCw, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { CampaignMonitorData } from "@/components/campaign-monitor";
@@ -16,7 +16,7 @@ const STATUS_LABELS: Record<string, string> = {
   RUNNING: "Em execucao",
 };
 
-export function CampaignHistory({ onOpen }: { onOpen?: (campaign: CampaignMonitorData) => void }) {
+export function CampaignHistory({ onOpen, onCount }: { onOpen?: (campaign: CampaignMonitorData) => void; onCount?: (count: number) => void }) {
   const [campaigns, setCampaigns] = useState<CampaignMonitorData[]>([]);
   const [loading, setLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState<number | null>(null);
@@ -46,6 +46,8 @@ export function CampaignHistory({ onOpen }: { onOpen?: (campaign: CampaignMonito
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
   }, []);
+
+  useEffect(() => { if (!loading) onCount?.(campaigns.length); }, [campaigns, loading, onCount]);
 
   async function cancel(campaignId: number) {
     setCancellingId(campaignId);
@@ -87,12 +89,12 @@ export function CampaignHistory({ onOpen }: { onOpen?: (campaign: CampaignMonito
           </div>
           <div className="campaign-history-stats">
             <span><MailCheck />{campaign.sent || 0} enviados</span>
-            <span><Clock3 />{campaign.pending || 0} pendentes</span>
-            <span><Users />{campaign.skipped || 0} ignorados</span>
+            {campaign.pending ? <span><Clock3 />{campaign.pending} pendentes</span> : null}
+            {campaign.skipped ? <span><Users />{campaign.skipped} ignorados</span> : null}
             <span><Ban />{campaign.failed || 0} falhas</span>
           </div>
           {onOpen && <Button variant="outline" size="sm" onClick={() => onOpen(campaign)}>Ver relatório</Button>}
-          {active ? <Button variant="destructive" size="sm" disabled={cancellingId === campaign.id} onClick={() => void cancel(campaign.id)}><Ban />{cancellingId === campaign.id ? "Cancelando..." : "Cancelar"}</Button> : <CheckCircle2 className="campaign-history-finished" />}
+          {active ? <Button variant="destructive" size="sm" disabled={cancellingId === campaign.id} onClick={() => void cancel(campaign.id)}><Ban />{cancellingId === campaign.id ? "Cancelando..." : "Cancelar"}</Button> : null}
         </article>;
       })}
     </div> : <div className="campaign-history-empty">Nenhuma campanha foi criada ainda.</div>}
