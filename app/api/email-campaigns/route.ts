@@ -16,6 +16,7 @@ type Audience = {
   cnae?: string;
   cnaeScope?: "any" | "principal";
   groupIds?: number[];
+  contacts?: "associates";
 };
 
 type CreateCampaignInput = {
@@ -66,6 +67,7 @@ export async function POST(request: NextRequest) {
   const cnaeCode = cnaeRaw ? normalizeCnae(cnaeRaw) : null;
   if (cnaeRaw && !cnaeCode) return NextResponse.json({ error: "CNAE inválido na seleção de destinatários." }, { status: 400 });
   const audience: Audience = {
+    ...(input.audience?.contacts === "associates" ? { contacts: "associates" as const } : {}),
     ...(Number.isInteger(input.audience?.region) && Number(input.audience?.region) >= 1 && Number(input.audience?.region) <= 17 ? { region: Number(input.audience?.region) } : {}),
     ...(input.audience?.city?.trim() ? { city: input.audience.city.trim() } : {}),
     ...(input.audience?.companySize?.trim() ? { companySize: input.audience.companySize.trim() } : {}),

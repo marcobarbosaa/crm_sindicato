@@ -19,7 +19,7 @@ import { formatCnpj, parseWorkforce } from "@/lib/company-size";
 import { deliveryLabels } from "@/lib/delivery-policy";
 import { formatBrazilianPhone } from "@/lib/phone";
 
-type Company = { id: number; name: string; tradeName?: string | null; cnpj?: string | null; website?: string | null; primaryEmail?: string | null; primaryEmailStatus?: string; primaryEmailStatusReason?: string | null; segment?: string | null; cnaePrimaryCode?: string | null; cnaePrimaryDescription?: string | null; cnaeSecondaries?: { code:string; description:string }[]; cnaeSource?: string | null; cnaeReference?: string | null; cnaeSyncedAt?: string | null; region?: number | null; address?: string | null; city?: string | null; state?: string | null; phone?: string | null; phoneWhatsAppStatus?: "UNKNOWN" | "YES" | "NO"; mobile?: string | null; mobileWhatsAppStatus?: "UNKNOWN" | "YES" | "NO"; employeeCount?: number | null; employeeRange?: string | null; companySize?: string | null; notes?: string | null; status: string; createdAt: string; updatedAt: string };
+type Company = { id: number; name: string; tradeName?: string | null; cnpj?: string | null; website?: string | null; primaryEmail?: string | null; primaryEmailStatus?: string; primaryEmailStatusReason?: string | null; segment?: string | null; cnaePrimaryCode?: string | null; cnaePrimaryDescription?: string | null; cnaeSecondaries?: { code:string; description:string }[]; cnaeSource?: string | null; cnaeReference?: string | null; cnaeSyncedAt?: string | null; region?: number | null; address?: string | null; city?: string | null; state?: string | null; phone?: string | null; phoneWhatsAppStatus?: "UNKNOWN" | "YES" | "NO"; mobile?: string | null; mobileWhatsAppStatus?: "UNKNOWN" | "YES" | "NO"; employeeCount?: number | null; employeeRange?: string | null; companySize?: string | null; isAssociate?: boolean; isDelinquent?: boolean; notes?: string | null; status: string; createdAt: string; updatedAt: string };
 type Contact = { id: number; name?: string | null; email?: string | null; phone?: string | null; role?: string | null; isPrimary: boolean; createdAt: string };
 type Activity = { id: number; type: string; description: string; createdAt: string };
 type Detail = { company: Company; contacts: Contact[]; activities: Activity[] };
@@ -83,6 +83,8 @@ export function CompanyDetail({ companyId, onClose, onChanged }: { companyId: nu
             {(visibleData.company.city || visibleData.company.state) && <div className="company-detail-head-meta"><MapPin />{[visibleData.company.city, visibleData.company.state].filter(Boolean).join(", ")}</div>}
             <div className="company-detail-badges">
               <span className={`company-detail-badge status ${statusClass[visibleData.company.status] || ""}`}>{statuses.find(s => s[0] === visibleData.company.status)?.[1] || visibleData.company.status}</span>
+              {visibleData.company.isAssociate && <span className="company-detail-badge status green">Associado</span>}
+              {visibleData.company.isDelinquent && <span className="company-detail-badge status red">Inadimplente</span>}
               {visibleData.company.companySize && <span className="company-detail-badge">{visibleData.company.companySize}</span>}
               {visibleData.company.region ? <span className="company-detail-badge">Região {visibleData.company.region}</span> : null}
             </div>
@@ -215,6 +217,8 @@ function CompanyOverview({ company, onRefreshCnaes, refreshingCnaes }: { company
     <section className="company-detail-section">
       <h3>CRM</h3>
       <div className="company-detail-fields">
+        <Field2 label="Associado" value={company.isAssociate ? "Sim" : "Não"} />
+        <Field2 label="Inadimplente" value={company.isDelinquent ? "Sim" : "Não"} />
         <Field2 label="Status" value={statuses.find(s => s[0] === company.status)?.[1] || company.status} />
         <Field2 label="Cadastrada em" value={new Date(company.createdAt).toLocaleDateString("pt-BR")} />
         <Field2 label="Última atualização" value={new Date(company.updatedAt).toLocaleString("pt-BR")} />
@@ -259,6 +263,20 @@ function CompanyForm({ company, saving, onSubmit }: { company: Company; saving: 
             <SelectValue />
           </SelectTrigger>
           <SelectContent>{statuses.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
+      <div className="field">
+        <Label htmlFor="detail-associate">Associado</Label>
+        <Select name="isAssociate" defaultValue={company.isAssociate ? "true" : "false"}>
+          <SelectTrigger id="detail-associate"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="false">Não</SelectItem><SelectItem value="true">Sim</SelectItem></SelectContent>
+        </Select>
+      </div>
+      <div className="field">
+        <Label htmlFor="detail-delinquent">Inadimplente</Label>
+        <Select name="isDelinquent" defaultValue={company.isDelinquent ? "true" : "false"}>
+          <SelectTrigger id="detail-delinquent"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="false">Não</SelectItem><SelectItem value="true">Sim</SelectItem></SelectContent>
         </Select>
       </div>
       <div className="field full">

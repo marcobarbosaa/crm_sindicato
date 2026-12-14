@@ -48,6 +48,7 @@ export async function GET(request: NextRequest) {
   const phone = params.get("phone");
   const mobile = params.get("mobile");
   const companySize = params.get("companySize")?.trim();
+  const associate = params.get("associate");
   const cnaeRaw = params.get("cnae")?.trim() || "";
   const cnaeCode = cnaeRaw ? normalizeCnae(cnaeRaw) : null;
   if (cnaeRaw && !cnaeCode) return NextResponse.json({ error: "CNAE inválido." }, { status: 400 });
@@ -81,6 +82,7 @@ export async function GET(request: NextRequest) {
     presenceFilter(companies.phone, phone),
     presenceFilter(companies.mobile, mobile),
     companySize && companySize !== "all" ? eq(companies.companySize, companySize) : undefined,
+    associate === "yes" || associate === "no" ? eq(companies.isAssociate, associate === "yes") : undefined,
   );
 
   if (!paginated) {

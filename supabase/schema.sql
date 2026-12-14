@@ -27,6 +27,8 @@ create table if not exists public.companies (
   employee_count integer,
   employee_range text,
   company_size text,
+  is_associate boolean not null default false,
+  is_delinquent boolean not null default false,
   notes text,
   status text not null default 'NOT_CONTACTED' check (status in ('NOT_CONTACTED', 'CONTACTED', 'WAITING_REPLY', 'REPLIED', 'FOLLOW_UP', 'INTERESTED', 'NOT_INTERESTED', 'CLOSED')),
   last_contact_at bigint,
@@ -223,7 +225,7 @@ create table if not exists public.email_campaign_recipients (
   sent_at bigint,
   created_at bigint not null,
   updated_at bigint not null,
-  constraint uq_campaign_recipient_company unique (campaign_id, company_id)
+  constraint uq_campaign_recipient_company unique (campaign_id, company_id, recipient)
 );
 
 -- Mantém bancos que já executaram uma versão anterior desta migration
