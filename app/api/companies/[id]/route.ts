@@ -125,7 +125,9 @@ export async function PATCH(
         employeeRange: workforce.employeeRange,
         companySize: workforce.companySize,
         notes: body.notes?.trim() || null,
+        isAssociate: body.isAssociate === undefined ? existing.isAssociate : body.isAssociate === "true",
         status: body.status || existing.status,
+        isDelinquent: body.isDelinquent === undefined ? existing.isDelinquent : body.isDelinquent === "true",
         updatedAt: now,
       })
       .where(and(eq(companies.id, id), eq(companies.ownerId, owner)))

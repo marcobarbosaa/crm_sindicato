@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { companies, contacts, emailCampaignRecipients, emailCampaigns } from "@/db/schema";
 import { loadSendAttachments } from "@/lib/attachment-service";
 import { audienceKnownInvalid, audienceRecipient, primaryContactId } from "@/lib/campaign-audience";
 import { normalizeCnae } from "@/lib/cnae";
+import { contactRecipients } from "@/lib/contact-audience";
 import { cnaeMatches } from "@/lib/cnae-filter";
 
 const ownerId = () => "local-preview-user";
@@ -18,6 +19,7 @@ type Audience = {
   cnae?: string;
   cnaeScope?: "any" | "principal";
   groupIds?: number[];
+  contacts?: "associates";
 };
 
 export async function POST(...[, context]: [NextRequest, { params: Promise<{ id: string }> }]) {
@@ -53,7 +55,20 @@ export async function POST(...[, context]: [NextRequest, { params: Promise<{ id:
   // Até lá, não aceitamos silenciosamente um filtro que não conseguiríamos cumprir.
   if (audience.groupIds?.length) return NextResponse.json({ error: "Filtro por grupos ainda não está disponível." }, { status: 400 });
 
-  const rows = await db
+  // Público por contatos: associadas em dia, um envio por endereço (os demais filtros não se aplicam).
+  const byContact = audience.contacts === "associates"
+    ? contactRecipients(await db
+        .select({
+          companyId: companies.id, companyName: companies.name, contactId: contacts.id, contactName: contacts.name, email: contacts.email,
+          invalidEmail: sql<string | null>`case when ${companies.primaryEmailStatus} = 'INVALID' then ${companies.primaryEmail} end`,
+        })
+        .from(contacts)
+        .innerJoin(companies, eq(companies.id, contacts.companyId))
+        .where(and(eq(companies.ownerId, owner), eq(companies.isAssociate, true), eq(companies.isDelinquent, false)))
+        .orderBy(asc(companies.name), asc(contacts.id)))
+    : null;
+
+  const rows = byContact ? [] : await db
     .select({
       companyId: companies.id,
       companyName: companies.name,
@@ -69,14 +84,15 @@ export async function POST(...[, context]: [NextRequest, { params: Promise<{ id:
     .where(condition);
 
   const now = new Date();
-  const recipients = rows.flatMap((row) => {
-    const recipient = row.recipient;
-    if (!recipient || row.knownInvalid) return [];
-    return [{
+  const selected = byContact
+    ? byContact.recipients
+    : rows.flatMap(row => row.recipient && !row.knownInvalid ? [{ ...row, recipient: row.recipient }] : []);
+  const recipients = selected.map((row) => {
+    return {
       campaignId,
       companyId: row.companyId,
       contactId: row.contactId || null,
-      recipient,
+      recipient: row.recipient,
       companyName: row.companyName,
       personalization: {
         empresa: row.companyName,
@@ -86,10 +102,11 @@ export async function POST(...[, context]: [NextRequest, { params: Promise<{ id:
       attempts: 0,
       createdAt: now,
       updatedAt: now,
-    }];
+    };
   });
-  const withoutEmail = rows.filter(row => !row.recipient).length;
-  const invalidEmail = rows.filter(row => row.recipient && row.knownInvalid).length;
+  const total = byContact ? recipients.length + byContact.withoutEmail + byContact.invalidEmail + byContact.repeated : rows.length;
+  const withoutEmail = byContact ? byContact.withoutEmail : rows.filter(row => !row.recipient).length;
+  const invalidEmail = byContact ? byContact.invalidEmail : rows.filter(row => row.recipient && row.knownInvalid).length;
 
   const prepared = await db.transaction(async (tx) => {
     const [current] = await tx.select({ status: emailCampaigns.status }).from(emailCampaigns)
@@ -102,11 +119,11 @@ export async function POST(...[, context]: [NextRequest, { params: Promise<{ id:
     }
     await tx.update(emailCampaigns).set({
       status: "READY",
-      total: rows.length,
+      total,
       pending: recipients.length,
       sent: 0,
       failed: 0,
-      skipped: rows.length - recipients.length,
+      skipped: total - recipients.length,
       audienceWithoutEmail: withoutEmail,
       audienceInvalidEmail: invalidEmail,
       updatedAt: now,
@@ -117,10 +134,10 @@ export async function POST(...[, context]: [NextRequest, { params: Promise<{ id:
 
   return NextResponse.json({
     campaignId,
-    total: rows.length,
+    total,
     eligible: recipients.length,
     pending: recipients.length,
-    skipped: rows.length - recipients.length,
+    skipped: total - recipients.length,
     withoutEmail,
     invalidEmail,
     status: "READY",

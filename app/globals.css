@@ -544,7 +544,8 @@ body { background:#f6f7f9; color:#172033; font-family:Inter,ui-sans-serif,system
 .companies-search input { height: 46px; padding-left: 42px; background: #fbfcfe; border-color: #dfe5ee; box-shadow: none; }
 .companies-search-row > button { height: 42px; }
 .companies-main-filters, .companies-contact-filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
-.companies-main-filters { margin-top: 20px; }
+.companies-main-filters { margin-top: 20px; grid-template-columns: repeat(4,minmax(0,1fr)); }
+.companies-page .associate-tag, .contacts-table .associate-tag { margin-left: 8px; vertical-align: middle; }
 .companies-filter { min-width: 0; display: grid; gap: 7px; }
 .companies-filter > span { font-size: 12px; font-weight: 600; color: #52627a; }
 .companies-page .companies-filter .filter-select { width: 100%; min-width: 0; height: 39px; font-size: 13px; box-shadow: none; }
@@ -601,3 +602,48 @@ body { background:#f6f7f9; color:#172033; font-family:Inter,ui-sans-serif,system
 @media(max-width:480px) { .companies-filters { padding: 16px; } .companies-search-row { flex-wrap: wrap; } .companies-search { flex-basis: 100%; } .companies-search-row > button { margin-left: auto; } .companies-main-filters, .companies-contact-filters { grid-template-columns: 1fr; } .companies-filter-footer { align-items: flex-start; flex-wrap: wrap; } .companies-page .companies-pagination { padding: 16px; } .companies-page .companies-pagination > div { gap: 8px; } }
 .companies-page [data-slot="table-row"] { border-color: #e8edf3; }
 .companies-page button[data-variant="outline"] { border-color: #dce3ee; box-shadow: none; }
+/* Tabela de Empresas: colunas proporcionais, sem rolagem lateral no desktop. */
+.companies-page table { min-width: 760px; table-layout: fixed; }
+.companies-page th:nth-child(1) { width: 30%; }
+.companies-page th:nth-child(2) { width: 27%; }
+.companies-page th:nth-child(3) { width: 14%; }
+.companies-page th:nth-child(4) { width: 13%; }
+.companies-page th:nth-child(5) { width: 16%; }
+.companies-page th:nth-child(6) { width: 52px; }
+.companies-page th { padding: 0 12px; }
+.companies-page td { padding: 10px 12px; white-space: normal; }
+.companies-page td:last-child { padding-inline: 6px; }
+.companies-page .company-cell { min-width: 0; max-width: none; gap: 10px; }
+.companies-page .company-cell > div { min-width: 0; }
+.companies-page .company-cell > span { width: 34px; height: 34px; border-radius: 8px; }
+.companies-page .company-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; }
+.companies-page .company-meta small { margin: 0; white-space: nowrap; }
+.companies-page .company-meta .associate-tag { margin: 0; padding: 1px 7px; font-size: 10px; }
+.companies-contact { min-width: 0; max-width: none; gap: 3px; }
+.companies-location { min-width: 0; gap: 2px; }
+.companies-profile { display: grid; justify-items: start; gap: 3px; }
+.companies-profile small { color: #7c899c; font-size: 11px; }
+.companies-page .status { white-space: normal; }
+/* Associadas: a linha inteira em verde, no lugar da etiqueta. */
+.companies-page .clickable-row[data-associate] { background: #d5f0e0; }
+.companies-page .clickable-row[data-associate]:hover { background: #c5e9d4; }
+.companies-page .clickable-row[data-associate] > td { border-bottom: 1px solid #a9dcc0; }
+.companies-page .clickable-row[data-associate] > td:first-child { box-shadow: inset 5px 0 #1f8a5b; }
+.companies-page .clickable-row[data-associate] .company-cell > span { background: #1f8a5b; color: #fff; }
+.companies-page .clickable-row[data-associate] :is(small, .phone-with-status) { color: #3f5f50; }
+.companies-page .companies-results { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.associate-legend { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: #3f5f50; white-space: nowrap; }
+.associate-legend::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: #d5f0e0; border-left: 4px solid #1f8a5b; }
+/* Envio em lote: abas e histórico com uma linha por campanha. */
+.batch-tabs { gap: 16px; }
+.batch-tabs [data-slot="tabs-list"] { border-bottom: 1px solid #e2e7ef; width: 100%; justify-content: flex-start; gap: 20px; }
+.batch-tabs [data-slot="tabs-trigger"] { flex: none; font-size: 14px; }
+.batch-tabs .campaign-history { margin: 0; }
+.batch-tabs .campaign-history-list { gap: 0; }
+.batch-tabs .campaign-history-list article { grid-template-columns: minmax(0,1fr) 340px 120px; border: 0; border-top: 1px solid #edf0f5; border-radius: 0; padding: 9px 2px; }
+.batch-tabs .campaign-history-list article:has(> button:nth-of-type(2)) { grid-template-columns: minmax(0,1fr) 340px auto auto; }
+.batch-tabs .campaign-history-main { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+.batch-tabs .campaign-history-main strong { font-size: 13px; }
+.batch-tabs .campaign-history-main small, .batch-tabs .campaign-history-stats { font-size: 11px; }
+.batch-tabs .campaign-status { font-size: 10px; }
+@media (max-width: 900px) { .batch-tabs .campaign-history-list article, .batch-tabs .campaign-history-list article:has(> button:nth-of-type(2)) { grid-template-columns: minmax(0,1fr) auto; } .batch-tabs .campaign-history-stats { grid-column: 1 / -1; flex-wrap: wrap; } }
